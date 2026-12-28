@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { SCHEMA_VERSION } from '../lib/constants.js'
 import {
   buildArtistFeatureIndex,
   decodeEntryFeature,
@@ -86,7 +87,7 @@ test('resolveSongFeature falls back to same-artist average for uncached songs', 
 
 test('pruneState enforces byte budget and migrateState survives corrupted input', () => {
   const clean = migrateState(null)
-  assert.equal(clean.v, 1)
+  assert.equal(clean.v, SCHEMA_VERSION)
 
   const state = createEmptyState(1000)
   for (let i = 0; i < 600; i += 1) {

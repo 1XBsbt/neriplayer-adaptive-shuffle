@@ -1,6 +1,42 @@
 {
   "name": "Adaptive Shuffle",
-  "description": "Personalizes shuffle playback using music moods, genre tags, and your skips/completions in real time",
+  "description": "Personalizes shuffle with music moods, genre tags, a native taste dashboard, mood lock, and cross-device sync",
+  "page": {
+    "dashboard": {
+      "title": "Taste Dashboard",
+      "desc": "Inspect learned moods and genres, lock your current vibe, snooze tags/artists, and sync across devices"
+    },
+    "card": {
+      "title": "Adaptive Shuffle Vibe"
+    }
+  },
+  "mood": {
+    "happy": "Happy",
+    "energetic": "Energetic",
+    "euphoric": "Euphoric",
+    "passionate": "Passionate",
+    "confident": "Confident",
+    "sweet": "Sweet",
+    "romantic": "Romantic",
+    "healing": "Healing",
+    "relaxed": "Relaxed",
+    "calm": "Calm",
+    "dreamy": "Dreamy",
+    "longing": "Longing",
+    "lonely": "Lonely",
+    "sad": "Sad",
+    "heartbroken": "Heartbroken",
+    "melancholy": "Melancholy",
+    "tense": "Tense"
+  },
+  "preset": {
+    "auto": "Adaptive",
+    "energetic": "Energetic",
+    "happy": "Upbeat",
+    "healing": "Healing",
+    "calm": "Late Night",
+    "longing": "Nostalgic"
+  },
   "setting": {
     "enabled": {
       "title": "Enable Adaptive Shuffle",
@@ -30,6 +66,14 @@
       "title": "Time-of-day taste awareness",
       "desc": "Learn separate tendencies for morning, daytime, evening, and late night"
     },
+    "openDashboard": {
+      "title": "Open Taste Dashboard",
+      "desc": "View mood charts, manage blocked tags/artists, and sync across devices"
+    },
+    "syncNow": {
+      "title": "Sync now (GitHub Gist)",
+      "desc": "Bidirectionally merge taste data with your configured private GitHub Gist"
+    },
     "showStats": {
       "title": "View learning stats",
       "desc": "Show how many track mood profiles and artists have been learned locally"
@@ -43,15 +87,127 @@
       "desc": "Clear the local feature cache and taste profile (cannot be undone)"
     }
   },
+  "ui": {
+    "stat": {
+      "insight": "Analyzed",
+      "ofTotal": "of {total} tracks",
+      "energy": "Target energy",
+      "vibe": "Active vibe",
+      "locked": "Vibe locked",
+      "adaptive": "Adaptive",
+      "storage": "Local cache",
+      "storageCap": "1024 KB cap"
+    },
+    "energy": {
+      "learning": "Learning",
+      "high": "Energetic",
+      "mid": "Balanced",
+      "low": "Mellow"
+    },
+    "section": {
+      "moodLock": "Mood Lock",
+      "moodLockDesc": "Lock a vibe temporarily or switch back to Adaptive",
+      "moods": "Learned Mood Profile",
+      "moodsDesc": "Built from your completions, favorites, and skips",
+      "session": "Session Energy Drift",
+      "sessionDesc": "Marks with ✕ indicate quick skips that push energy away",
+      "tags": "Genres & Tags",
+      "tagsDesc": "Tap any tag to temporarily block or restore it",
+      "artists": "Top Artists",
+      "artistsDesc": "Tap any artist to temporarily block or restore them",
+      "sync": "Cross-Device Sync",
+      "syncDesc": "Use offline clipboard sync codes or optional private GitHub Gist sync"
+    },
+    "lock": {
+      "songShort": "Song: {title}",
+      "songBannerTitle": "Locked to track vibe: \"{title}\"",
+      "songBannerText": "Artist: {artist} · Shuffle will prioritize tracks matching this vibe",
+      "clear": "Back to Adaptive",
+      "lockCurrentSong": "Lock to playing track: \"{title}\""
+    },
+    "empty": {
+      "moodsTitle": "Not enough mood data yet",
+      "moodsDesc": "Play a few songs as usual and your mood profile will appear automatically",
+      "tagsDesc": "Play a few tagged tracks to view weights and toggle tag blocks here"
+    },
+    "tagCount": "{count} tracks",
+    "activeTapBlock": "{count} tracks · Tap to block",
+    "blockedTapRestore": "Blocked · Deprioritized in shuffle, tap to restore",
+    "artistDetail": "{plays} events · affinity {score} · Tap to block",
+    "state": {
+      "active": "Active",
+      "blocked": "Blocked"
+    },
+    "action": {
+      "refresh": "Refresh",
+      "resetSession": "Reset session"
+    },
+    "card": {
+      "playlistCoverage": "Playlist analyzed",
+      "songAnalyzing": "Collecting mood and genre features for this track…",
+      "lockThisSong": "Lock this vibe",
+      "openDashboard": "Dashboard"
+    },
+    "sync": {
+      "never": "Never synced",
+      "justNow": "Just now",
+      "minsAgo": "{count}m ago",
+      "hoursAgo": "{count}h ago",
+      "daysAgo": "{count}d ago",
+      "autoOn": "Auto-sync on (every 6h)",
+      "autoOff": "Manual sync only",
+      "gistReadyTitle": "GitHub Gist sync configured",
+      "gistReadyText": "Last sync: {time} · {auto}",
+      "localOnlyTitle": "Local-only mode",
+      "localOnlyText": "Copy a compressed sync code to merge between phone and PC offline, or set up a private GitHub Gist.",
+      "copyCode": "Copy sync code",
+      "importCode": "Import & merge",
+      "configGist": "GitHub Gist setup",
+      "syncNow": "Sync now"
+    }
+  },
+  "dialog": {
+    "import": {
+      "title": "Import Sync Code (Merge)",
+      "message": "Paste an NPAS2: sync code copied from another device. Learned tracks and preferences are merged without overwriting.",
+      "fieldTitle": "Sync code",
+      "confirm": "Merge"
+    },
+    "gist": {
+      "title": "GitHub Gist Cloud Sync",
+      "message": "Use a GitHub token scoped only to gist. Leave Gist ID blank to auto-discover or create a private Gist. Only connects to api.github.com.",
+      "tokenTitle": "GitHub Token (gist scope only)",
+      "tokenDesc": "Clear and save to disable cloud sync",
+      "gistIdTitle": "Gist ID (optional)",
+      "gistIdDesc": "Leave blank to auto-find or create a private Gist",
+      "autoTitle": "Auto-sync every 6 hours",
+      "autoDesc": "Automatically merge with your private Gist while the app is open",
+      "confirm": "Save"
+    }
+  },
+  "perm": {
+    "networkReason": "Connect to api.github.com to sync your private Adaptive Shuffle Gist"
+  },
   "menu": {
     "moreLikeThis": "More like this vibe",
-    "lessLikeThis": "Less like this vibe"
+    "lessLikeThis": "Less like this vibe",
+    "lockSongVibe": "Lock shuffle to this song's vibe"
   },
   "toast": {
     "moreLikeThis": "Got it: boosting tracks similar to \"{title}\"",
     "lessLikeThis": "Got it: dialing back tracks similar to \"{title}\"",
+    "lockedToSong": "Locked shuffle vibe to \"{title}\"",
     "stats": "Learned {insightSongs} mood profiles ({totalSongs} tracks, {artists} artists, {sessionEvents} session events)",
     "sessionReset": "Current mood session cleared",
-    "allReset": "All Adaptive Shuffle learning data cleared"
+    "allReset": "All Adaptive Shuffle learning data cleared",
+    "syncCodeCopied": "Compressed sync code copied ({kb} KB) — paste on another device to merge",
+    "syncMerged": "Merged sync data: {before} → {after} tracks",
+    "syncCodeInvalid": "Invalid sync code — make sure the full NPAS2: text was copied",
+    "gistSaved": "GitHub Gist sync settings saved",
+    "gistNeedToken": "Please configure your GitHub token in the Taste Dashboard first",
+    "gistSynced": "Cloud sync complete: merged {before} → {after} tracks",
+    "gistAuthError": "GitHub authentication failed — check that your token has gist scope",
+    "gistNetworkDenied": "Network permission is off — cloud sync skipped (local shuffle unaffected)",
+    "gistSyncFailed": "GitHub Gist sync failed — please try again later"
   }
 }

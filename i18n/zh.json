@@ -1,6 +1,42 @@
 {
   "name": "自适应随机",
-  "description": "结合音乐情绪、曲风标签与切歌/完播行为，让随机播放越听越懂你并实时贴合此刻心情",
+  "description": "结合音乐情绪、曲风标签与切歌/完播行为，提供品味仪表盘、氛围锁定与跨设备同步的个性化随机播放",
+  "page": {
+    "dashboard": {
+      "title": "品味仪表盘",
+      "desc": "查看情绪与曲风画像、锁定此刻氛围、屏蔽标签/歌手与跨设备同步"
+    },
+    "card": {
+      "title": "自适应随机氛围"
+    }
+  },
+  "mood": {
+    "happy": "欢快",
+    "energetic": "动感",
+    "euphoric": "亢奋",
+    "passionate": "激昂",
+    "confident": "自信",
+    "sweet": "甜蜜",
+    "romantic": "浪漫",
+    "healing": "治愈",
+    "relaxed": "放松",
+    "calm": "安静",
+    "dreamy": "梦幻",
+    "longing": "思念",
+    "lonely": "孤独",
+    "sad": "伤感",
+    "heartbroken": "心碎",
+    "melancholy": "忧郁",
+    "tense": "紧张"
+  },
+  "preset": {
+    "auto": "自适应跟随",
+    "energetic": "动感燃曲",
+    "happy": "欢快明快",
+    "healing": "治愈舒缓",
+    "calm": "深夜安静",
+    "longing": "思念怀旧"
+  },
   "setting": {
     "enabled": {
       "title": "启用自适应随机",
@@ -30,6 +66,14 @@
       "title": "按时段区分口味",
       "desc": "自动区分早/午/晚/深夜的听歌风格倾向"
     },
+    "openDashboard": {
+      "title": "打开品味仪表盘",
+      "desc": "查看情绪分布、管理屏蔽标签与跨设备同步"
+    },
+    "syncNow": {
+      "title": "立即云同步（GitHub Gist）",
+      "desc": "与已配置的私有 GitHub Gist 双向合并品味数据"
+    },
     "showStats": {
       "title": "查看学习状态",
       "desc": "显示已缓存的歌曲情绪特征与画像统计"
@@ -43,15 +87,127 @@
       "desc": "重置本地特征缓存和品味画像（不可恢复）"
     }
   },
+  "ui": {
+    "stat": {
+      "insight": "已识别特征",
+      "ofTotal": "共 {total} 首",
+      "energy": "目标能量",
+      "vibe": "当前氛围",
+      "locked": "氛围已锁定",
+      "adaptive": "实时自适应",
+      "storage": "本地缓存",
+      "storageCap": "上限 1024 KB"
+    },
+    "energy": {
+      "learning": "学习中",
+      "high": "动感活跃",
+      "mid": "均衡流行",
+      "low": "舒缓柔和"
+    },
+    "section": {
+      "moodLock": "此刻氛围锁定",
+      "moodLockDesc": "一键切换氛围，或切回「自适应跟随」",
+      "moods": "情绪偏好分布",
+      "moodsDesc": "由你的完播、红心与切歌行为学习得到",
+      "session": "本次会话能量轨迹",
+      "sessionDesc": "标记 ✕ 表示秒切，算法会立刻推离该能量区间",
+      "tags": "曲风与标签权重",
+      "tagsDesc": "点按任意标签可临时屏蔽或恢复",
+      "artists": "常听歌手偏好",
+      "artistsDesc": "点按任意歌手可临时屏蔽或恢复",
+      "sync": "跨设备同步",
+      "syncDesc": "支持零权限剪贴板同步码，或可选 GitHub Gist 自动合并"
+    },
+    "lock": {
+      "songShort": "锁定：{title}",
+      "songBannerTitle": "已锁定歌曲氛围：《{title}》",
+      "songBannerText": "歌手：{artist} · 随机将优先挑选风格与情绪相近的曲目",
+      "clear": "切回自适应",
+      "lockCurrentSong": "锁定正在播放的氛围：《{title}》"
+    },
+    "empty": {
+      "moodsTitle": "还没有足够的情绪数据",
+      "moodsDesc": "像平时一样听几首歌，情绪与曲风会自动入库并生成画像",
+      "tagsDesc": "播过几首带曲风标签的歌后，这里会列出权重并支持点按屏蔽"
+    },
+    "tagCount": "{count} 首",
+    "activeTapBlock": "{count} 首 · 点按临时屏蔽",
+    "blockedTapRestore": "已屏蔽 · 随机将尽量避开，点按恢复",
+    "artistDetail": "交互 {plays} 次 · 偏好 {score} · 点按屏蔽",
+    "state": {
+      "active": "正常",
+      "blocked": "已屏蔽"
+    },
+    "action": {
+      "refresh": "刷新",
+      "resetSession": "重置会话"
+    },
+    "card": {
+      "playlistCoverage": "本歌单已识别",
+      "songAnalyzing": "正在采集这首歌的情绪与曲风特征…",
+      "lockThisSong": "锁定这首歌氛围",
+      "openDashboard": "品味仪表盘"
+    },
+    "sync": {
+      "never": "尚未同步",
+      "justNow": "刚刚",
+      "minsAgo": "{count} 分钟前",
+      "hoursAgo": "{count} 小时前",
+      "daysAgo": "{count} 天前",
+      "autoOn": "自动同步已开（每 6 小时）",
+      "autoOff": "仅手动同步",
+      "gistReadyTitle": "GitHub Gist 云同步已就绪",
+      "gistReadyText": "上次同步：{time} · {auto}",
+      "localOnlyTitle": "当前为纯本地模式",
+      "localOnlyText": "可直接用「复制同步码」通过剪贴板在手机和 PC 间无损合并，也可配置私有 GitHub Gist 自动同步。",
+      "copyCode": "复制同步码",
+      "importCode": "粘贴导入合并",
+      "configGist": "配置 GitHub Gist",
+      "syncNow": "立即云同步"
+    }
+  },
+  "dialog": {
+    "import": {
+      "title": "导入同步码（无损合并）",
+      "message": "粘贴另一台设备复制的 NPAS2: 同步码。两台设备学到的歌曲特征与偏好会自动合并，不会覆盖丢失。",
+      "fieldTitle": "同步码",
+      "confirm": "合并导入"
+    },
+    "gist": {
+      "title": "配置 GitHub Gist 云同步",
+      "message": "建议创建仅勾选 gist 权限的 GitHub Token，留空 Gist ID 会自动查找或新建私有 Gist。仅访问 api.github.com。",
+      "tokenTitle": "GitHub Token（仅需 gist 权限）",
+      "tokenDesc": "清空保存可关闭云同步",
+      "gistIdTitle": "Gist ID（可选）",
+      "gistIdDesc": "留空时自动匹配已有同步 Gist 或新建私有 Gist",
+      "autoTitle": "每 6 小时自动同步",
+      "autoDesc": "应用打开期间自动与私有 Gist 双向合并",
+      "confirm": "保存配置"
+    }
+  },
+  "perm": {
+    "networkReason": "用于连接 api.github.com 同步你的私有自适应随机 Gist 数据"
+  },
   "menu": {
     "moreLikeThis": "多推这类风格",
-    "lessLikeThis": "少推这类风格"
+    "lessLikeThis": "少推这类风格",
+    "lockSongVibe": "锁定这首歌的氛围"
   },
   "toast": {
     "moreLikeThis": "已记住：之后会多推与《{title}》风格相近的歌",
     "lessLikeThis": "已记住：本次随机将减少与《{title}》相似的风格",
+    "lockedToSong": "已锁定《{title}》的氛围，随机将优先挑选相近曲目",
     "stats": "已识别情绪/标签 {insightSongs} 首（共记录 {totalSongs} 首、{artists} 位歌手，当前会话 {sessionEvents} 条）",
     "sessionReset": "已重置当前心情会话",
-    "allReset": "已清空全部自适应随机学习数据"
+    "allReset": "已清空全部自适应随机学习数据",
+    "syncCodeCopied": "已复制压缩同步码（{kb} KB），可在另一台设备粘贴合并",
+    "syncMerged": "同步合并完成：曲目特征 {before} → {after} 首",
+    "syncCodeInvalid": "同步码格式无效，请确认完整复制了 NPAS2: 开头的内容",
+    "gistSaved": "已保存 GitHub Gist 同步配置",
+    "gistNeedToken": "请先在品味仪表盘里配置 GitHub Token",
+    "gistSynced": "云同步完成：已双向合并（{before} → {after} 首）",
+    "gistAuthError": "GitHub 认证失败，请检查 Token 是否包含 gist 权限",
+    "gistNetworkDenied": "未开启联网权限，已跳过云同步（本地功能不受影响）",
+    "gistSyncFailed": "GitHub Gist 同步失败，请稍后重试"
   }
 }

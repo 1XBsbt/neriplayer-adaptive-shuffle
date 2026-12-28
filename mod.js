@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.1.0
+ * @version 0.2.0
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle
@@ -16,6 +16,11 @@
  * @permission storage
  * @permission ui.menu
  * @permission ui.toast
+ * @permission ui.page
+ * @permission ui.bar
+ * @permission ui.dialog
+ * @permission ui.share
+ * @permission network api.github.com
  * @setting {"key":"enabled","type":"switch","title":"%setting.enabled.title%","description":"%setting.enabled.desc%","default":true}
  * @setting {"key":"shuffleOnly","type":"switch","title":"%setting.shuffleOnly.title%","description":"%setting.shuffleOnly.desc%","default":true}
  * @setting {"key":"sessionBalance","type":"slider","title":"%setting.sessionBalance.title%","description":"%setting.sessionBalance.desc%","min":0,"max":1,"step":0.05,"default":0.55}
@@ -23,6 +28,8 @@
  * @setting {"key":"smoothness","type":"slider","title":"%setting.smoothness.title%","description":"%setting.smoothness.desc%","min":0,"max":1,"step":0.05,"default":0.35}
  * @setting {"key":"artistGap","type":"slider","title":"%setting.artistGap.title%","description":"%setting.artistGap.desc%","min":0,"max":8,"step":1,"default":3}
  * @setting {"key":"useTimeBucket","type":"switch","title":"%setting.useTimeBucket.title%","description":"%setting.useTimeBucket.desc%","default":true}
+ * @setting {"key":"openDashboard","type":"button","title":"%setting.openDashboard.title%","description":"%setting.openDashboard.desc%"}
+ * @setting {"key":"syncNow","type":"button","title":"%setting.syncNow.title%","description":"%setting.syncNow.desc%"}
  * @setting {"key":"showStats","type":"button","title":"%setting.showStats.title%","description":"%setting.showStats.desc%"}
  * @setting {"key":"resetSession","type":"button","title":"%setting.resetSession.title%","description":"%setting.resetSession.desc%"}
  * @setting {"key":"resetAll","type":"button","title":"%setting.resetAll.title%","description":"%setting.resetAll.desc%"}
@@ -34,13 +41,25 @@ import {
   backfillRecentAnalysis,
   bootstrapFromHistory,
   classifyFinishedFeedback,
+  lockMoodToSong,
   recordFavorite,
   recordFeedback,
 } from './lib/profile.js'
 import { arrangeShuffleQueue, pickAdaptiveNext } from './lib/shuffle.js'
 import { createStore } from './lib/storage.js'
+import {
+  createNeriCodec,
+  decodeSyncCode,
+  encodeSyncCode,
+  loadSyncConfig,
+  mergeStates,
+  saveSyncConfig,
+  syncWithGist,
+} from './lib/sync.js'
+import { buildCardContent, buildDashboardContent } from './lib/ui.js'
 
 const store = createStore(neri.storage, { debounceMs: 1500 })
+const codec = createNeriCodec(neri.zlib, neri.bytes)
 
 /** @type {boolean | null} */
 let cachedShuffle = null
@@ -90,6 +109,15 @@ async function isShuffleActive() {
   }
 }
 
+async function readCurrentSongSafe() {
+  try {
+    const current = await neri.player.current()
+    return current?.song ?? null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Batch-query listening history for up to 500 candidate songs in a single call.
  * @param {Neri.Song[]} songs
@@ -121,6 +149,156 @@ async function safeToast(message) {
   }
 }
 
+async function resetSession() {
+  const state = await ensureReady()
+  state.session.events = []
+  state.session.updatedAt = 0
+  store.markDirty({ immediate: true })
+  await safeToast(neri.t('toast.sessionReset'))
+}
+
+// ---- Cross-device sync flows ----
+
+async function copySyncCode() {
+  const state = await ensureReady()
+  const code = encodeSyncCode(state, codec)
+  await neri.ui.copy(code)
+  const kb = (code.length / 1024).toFixed(1)
+  await safeToast(neri.t('toast.syncCodeCopied', { kb }))
+}
+
+async function importSyncCode() {
+  const form = await neri.ui.dialog({
+    style: 'sheet',
+    icon: 'Download',
+    title: neri.t('dialog.import.title'),
+    message: neri.t('dialog.import.message'),
+    fields: [
+      {
+        key: 'code',
+        type: 'text',
+        title: neri.t('dialog.import.fieldTitle'),
+        default: '',
+      },
+    ],
+    confirm: neri.t('dialog.import.confirm'),
+  })
+  if (!form || !String(form.code ?? '').trim()) return false
+
+  try {
+    const remote = decodeSyncCode(String(form.code), codec)
+    const local = await ensureReady()
+    const before = Object.keys(local.songs).length
+    const merged = mergeStates(local, remote)
+    store.replace(merged)
+    await store.flush()
+    const after = Object.keys(merged.songs).length
+    await safeToast(neri.t('toast.syncMerged', { before, after }))
+    return true
+  } catch {
+    await safeToast(neri.t('toast.syncCodeInvalid'))
+    return false
+  }
+}
+
+async function configureGist() {
+  const current = await loadSyncConfig(neri.storage)
+  const form = await neri.ui.dialog({
+    style: 'sheet',
+    icon: 'Cloud',
+    title: neri.t('dialog.gist.title'),
+    message: neri.t('dialog.gist.message'),
+    fields: [
+      {
+        key: 'token',
+        type: 'text',
+        title: neri.t('dialog.gist.tokenTitle'),
+        description: neri.t('dialog.gist.tokenDesc'),
+        default: current.token,
+      },
+      {
+        key: 'gistId',
+        type: 'text',
+        title: neri.t('dialog.gist.gistIdTitle'),
+        description: neri.t('dialog.gist.gistIdDesc'),
+        default: current.gistId,
+      },
+      {
+        key: 'autoSync',
+        type: 'switch',
+        title: neri.t('dialog.gist.autoTitle'),
+        description: neri.t('dialog.gist.autoDesc'),
+        default: current.autoSync,
+      },
+    ],
+    confirm: neri.t('dialog.gist.confirm'),
+  })
+  if (!form) return false
+
+  await saveSyncConfig(neri.storage, {
+    ...current,
+    token: String(form.token ?? '').trim(),
+    gistId: String(form.gistId ?? '').trim(),
+    autoSync: Boolean(form.autoSync),
+  })
+  await safeToast(neri.t('toast.gistSaved'))
+  return true
+}
+
+async function runGistSync({ silent = false } = {}) {
+  const cfg = await loadSyncConfig(neri.storage)
+  if (!cfg.token) {
+    if (!silent) await safeToast(neri.t('toast.gistNeedToken'))
+    return false
+  }
+
+  if (neri.has('permissions')) {
+    const perm = await neri.permissions.state('network')
+    if (perm !== 'granted') {
+      if (silent) return false
+      const ok = await neri.permissions.request('network', neri.t('perm.networkReason'))
+      if (!ok) return false
+    }
+  }
+
+  try {
+    const local = await ensureReady()
+    const result = await syncWithGist({
+      state: local,
+      config: cfg,
+      httpFetch: neri.http.fetch,
+    })
+    store.replace(result.merged)
+    await store.flush()
+    await saveSyncConfig(neri.storage, {
+      ...cfg,
+      gistId: result.gistId,
+      lastSyncAt: Date.now(),
+      lastStatus: 'ok',
+    })
+    if (!silent) {
+      await safeToast(
+        neri.t('toast.gistSynced', {
+          before: result.summary.songsBefore,
+          after: result.summary.songsAfter,
+        }),
+      )
+    }
+    return true
+  } catch (error) {
+    if (!silent) {
+      if (error?.code === 'auth-failed') {
+        await safeToast(neri.t('toast.gistAuthError'))
+      } else if (String(error?.code ?? '').startsWith('denied:')) {
+        await safeToast(neri.t('toast.gistNetworkDenied'))
+      } else {
+        await safeToast(neri.t('toast.gistSyncFailed'))
+      }
+    }
+    return false
+  }
+}
+
 // ---- Playback & insight events (always learn quietly in background) ----
 
 if (neri.has('player.mode')) {
@@ -144,7 +322,6 @@ neri.on('player.finished', async (event) => {
   if (signal === 0) return
   const state = await ensureReady()
   recordFeedback(state, { song: event.song, signal, kind })
-  // Flush skips immediately so player.beforeNext & idle shutdown never lose fresh negative feedback.
   store.markDirty({ immediate: kind === 'skip' })
 })
 
@@ -177,7 +354,6 @@ neri.hook('player.beforeNext', async ({ song }) => {
   if (!settings.enabled || !song) return undefined
   if (settings.shuffleOnly && !(await isShuffleActive())) return undefined
 
-  // Skip redundant re-pick right after queue.transform already arranged the head of this queue.
   const currentKey = songKey(song)
   if (currentKey === lastTransformKey && Date.now() - lastTransformAt < 5000) {
     return undefined
@@ -204,6 +380,116 @@ neri.hook('player.beforeNext', async ({ song }) => {
   return chosen ?? undefined
 })
 
+// ---- Native M3E Dashboard page, embedded cards & top bar shortcut ----
+
+if (neri.has('ui.page')) {
+  neri.ui.page({
+    id: 'dashboard',
+    title: neri.t('page.dashboard.title'),
+    icon: 'Tune',
+    description: neri.t('page.dashboard.desc'),
+    refreshOnShow: true,
+    load: async () => {
+      const state = await ensureReady()
+      const settings = readSettings()
+      const syncConfig = await loadSyncConfig(neri.storage)
+      const currentSong = await readCurrentSongSafe()
+      return buildDashboardContent({
+        state,
+        settings,
+        syncConfig,
+        currentSong,
+        hasRichBlocks: neri.has('ui.blocks'),
+        t: neri.t,
+        onMutate: async (immediate) => {
+          store.markDirty({ immediate })
+          if (immediate) await store.flush()
+        },
+        onCopySyncCode: copySyncCode,
+        onImportSyncCode: importSyncCode,
+        onConfigureGist: configureGist,
+        onRunGistSync: () => runGistSync({ silent: false }),
+        onResetSession: resetSession,
+      })
+    },
+  })
+
+  neri.ui.page({
+    id: 'card',
+    title: neri.t('page.card.title'),
+    load: async (params) => {
+      const state = await ensureReady()
+      const settings = readSettings()
+      let playlistCoverage = null
+      if (params?.playlist?.platform === 'local' && params.playlist.id) {
+        try {
+          const songs = await neri.library.songs(params.playlist.id)
+          if (Array.isArray(songs) && songs.length > 0) {
+            const cached = songs.filter((s) => {
+              const e = state.songs[songKey(s)]
+              return e && ((e.m && e.m.length > 0) || (e.t && e.t.length > 0))
+            }).length
+            playlistCoverage = { cached, total: songs.length }
+          }
+        } catch {
+          // Ignore gracefully if library.read is unavailable.
+        }
+      }
+      return buildCardContent({
+        params,
+        state,
+        settings,
+        playlistCoverage,
+        t: neri.t,
+        onMutate: async (immediate) => {
+          store.markDirty({ immediate })
+          if (immediate) await store.flush()
+        },
+        onResetSession: resetSession,
+      })
+    },
+  })
+}
+
+if (neri.has('ui.button') && neri.has('ui.page')) {
+  neri.ui.button({
+    id: 'open-dashboard',
+    place: 'library.top',
+    title: neri.t('page.dashboard.title'),
+    icon: 'Tune',
+    page: 'dashboard',
+  })
+}
+
+if (neri.has('ui.card') && neri.has('ui.page')) {
+  neri.ui.card({
+    id: 'playlist-vibe',
+    place: 'playlist',
+    page: 'card',
+    title: neri.t('name'),
+  })
+  neri.ui.card({
+    id: 'player-vibe',
+    place: 'player',
+    page: 'card',
+    title: neri.t('name'),
+  })
+}
+
+// ---- Scheduled background GitHub Gist auto-sync ----
+
+if (neri.has('every')) {
+  neri.every({
+    id: 'gist-auto-sync',
+    hours: 6,
+    run: async () => {
+      const cfg = await loadSyncConfig(neri.storage)
+      if (!cfg.autoSync || !cfg.token) return
+      await runGistSync({ silent: true })
+    },
+  })
+}
+
 // ---- Quick song menu feedback ----
 
 neri.menu({
@@ -228,7 +514,29 @@ neri.menu({
   },
 })
 
+neri.menu({
+  id: 'lock-song-vibe',
+  title: neri.t('menu.lockSongVibe'),
+  onClick: async (song) => {
+    const state = await ensureReady()
+    lockMoodToSong(state, song)
+    store.markDirty({ immediate: true })
+    await store.flush()
+    await safeToast(neri.t('toast.lockedToSong', { title: song.title }))
+  },
+})
+
 // ---- Settings buttons ----
+
+neri.settings.onClick('openDashboard', async () => {
+  if (neri.has('ui.page')) {
+    await neri.ui.openPage('dashboard')
+  }
+})
+
+neri.settings.onClick('syncNow', async () => {
+  await runGistSync({ silent: false })
+})
 
 neri.settings.onClick('showStats', async () => {
   const state = await ensureReady()
@@ -243,13 +551,7 @@ neri.settings.onClick('showStats', async () => {
   )
 })
 
-neri.settings.onClick('resetSession', async () => {
-  const state = await ensureReady()
-  state.session.events = []
-  state.session.updatedAt = 0
-  store.markDirty({ immediate: true })
-  await safeToast(neri.t('toast.sessionReset'))
-})
+neri.settings.onClick('resetSession', resetSession)
 
 neri.settings.onClick('resetAll', async () => {
   await store.reset()
