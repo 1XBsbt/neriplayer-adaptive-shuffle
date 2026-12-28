@@ -1,0 +1,14 @@
+{
+  "name": "neriplayer-adaptive-shuffle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adaptive personalized shuffle mod for NeriPlayer (Android, iOS & Desktop)",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "simulate": "node test/simulator.mjs",
+    "check": "python tools/pack.py . --check",
+    "pack": "python tools/pack.py . --output dist/adaptive-shuffle.zip"
+  },
+  "license": "MIT"
+}

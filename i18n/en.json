@@ -1,0 +1,57 @@
+{
+  "name": "Adaptive Shuffle",
+  "description": "Personalizes shuffle playback using music moods, genre tags, and your skips/completions in real time",
+  "setting": {
+    "enabled": {
+      "title": "Enable Adaptive Shuffle",
+      "desc": "When off, NeriPlayer uses default ordering while still quietly caching track moods"
+    },
+    "shuffleOnly": {
+      "title": "Only active in shuffle mode",
+      "desc": "Keep sequential album playback untouched; turn off to personalize all playlist queues"
+    },
+    "sessionBalance": {
+      "title": "Current mood sensitivity",
+      "desc": "0 favors long-term taste, 1 adapts rapidly to your last few skips and completions"
+    },
+    "exploration": {
+      "title": "Exploration & randomness",
+      "desc": "Higher values surface more unplayed, forgotten, or unanalyzed tracks"
+    },
+    "smoothness": {
+      "title": "Smooth mood transitions",
+      "desc": "Avoid abrupt jumps in energy and brightness between consecutive tracks"
+    },
+    "artistGap": {
+      "title": "Minimum artist spacing",
+      "desc": "Try to keep tracks by the same artist separated by at least this many songs"
+    },
+    "useTimeBucket": {
+      "title": "Time-of-day taste awareness",
+      "desc": "Learn separate tendencies for morning, daytime, evening, and late night"
+    },
+    "showStats": {
+      "title": "View learning stats",
+      "desc": "Show how many track mood profiles and artists have been learned locally"
+    },
+    "resetSession": {
+      "title": "Reset current mood session",
+      "desc": "Clear short-term session drift and return to your long-term taste profile"
+    },
+    "resetAll": {
+      "title": "Reset all learned data",
+      "desc": "Clear the local feature cache and taste profile (cannot be undone)"
+    }
+  },
+  "menu": {
+    "moreLikeThis": "More like this vibe",
+    "lessLikeThis": "Less like this vibe"
+  },
+  "toast": {
+    "moreLikeThis": "Got it: boosting tracks similar to \"{title}\"",
+    "lessLikeThis": "Got it: dialing back tracks similar to \"{title}\"",
+    "stats": "Learned {insightSongs} mood profiles ({totalSongs} tracks, {artists} artists, {sessionEvents} session events)",
+    "sessionReset": "Current mood session cleared",
+    "allReset": "All Adaptive Shuffle learning data cleared"
+  }
+}

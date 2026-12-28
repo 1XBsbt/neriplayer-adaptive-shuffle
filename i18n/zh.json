@@ -1,0 +1,57 @@
+{
+  "name": "自适应随机",
+  "description": "结合音乐情绪、曲风标签与切歌/完播行为，让随机播放越听越懂你并实时贴合此刻心情",
+  "setting": {
+    "enabled": {
+      "title": "启用自适应随机",
+      "desc": "关闭后恢复 NeriPlayer 原生播放顺序，但后台仍会记录歌曲特征"
+    },
+    "shuffleOnly": {
+      "title": "仅在随机播放时生效",
+      "desc": "开启后顺序听专辑不受影响；关闭则所有列表播放都会按品味重排"
+    },
+    "sessionBalance": {
+      "title": "贴合此刻心情权重",
+      "desc": "0 偏向长期品味，1 紧跟最近几首的完播与切歌变化"
+    },
+    "exploration": {
+      "title": "探索与随机感",
+      "desc": "越高越容易随机到冷门、久未听或尚未识别情绪的新歌"
+    },
+    "smoothness": {
+      "title": "情绪平滑过渡",
+      "desc": "减少相邻两首歌在能量和明亮度上的剧烈跳变"
+    },
+    "artistGap": {
+      "title": "同歌手最小间隔",
+      "desc": "尽量让同一位歌手的歌至少隔开这么多首"
+    },
+    "useTimeBucket": {
+      "title": "按时段区分口味",
+      "desc": "自动区分早/午/晚/深夜的听歌风格倾向"
+    },
+    "showStats": {
+      "title": "查看学习状态",
+      "desc": "显示已缓存的歌曲情绪特征与画像统计"
+    },
+    "resetSession": {
+      "title": "重置当前心情会话",
+      "desc": "清空最近几首的短期偏移，回到长期品味"
+    },
+    "resetAll": {
+      "title": "清空全部学习数据",
+      "desc": "重置本地特征缓存和品味画像（不可恢复）"
+    }
+  },
+  "menu": {
+    "moreLikeThis": "多推这类风格",
+    "lessLikeThis": "少推这类风格"
+  },
+  "toast": {
+    "moreLikeThis": "已记住：之后会多推与《{title}》风格相近的歌",
+    "lessLikeThis": "已记住：本次随机将减少与《{title}》相似的风格",
+    "stats": "已识别情绪/标签 {insightSongs} 首（共记录 {totalSongs} 首、{artists} 位歌手，当前会话 {sessionEvents} 条）",
+    "sessionReset": "已重置当前心情会话",
+    "allReset": "已清空全部自适应随机学习数据"
+  }
+}
