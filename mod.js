@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.2.0
+ * @version 0.2.1
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle

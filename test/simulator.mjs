@@ -123,3 +123,47 @@ console.log(`Phase A (Energetic taste) Top-20 match rate : ${(energeticRatio * 1
 console.log(`Phase B (Post-skip mood shift) Calm hit rate: ${healingNextHits}/20 (${((healingNextHits / 20) * 100).toFixed(0)}%)`)
 console.log(`Phase C (1,000-track queue.transform)       : ${benchMs.toFixed(1)} ms`)
 console.log(`Serialized state size (210 cached tracks)   : ${(storageBytes / 1024).toFixed(1)} KB`)
+
+// Phase D & E: Cold-start unheard exposure & next-day repeat rate (300-track realistic playlist)
+const day1 = 50_000_000
+const day2 = day1 + 16 * 3600 * 1000
+const mixState = createEmptyState(day1)
+const mixHistory = new Map()
+const mixSongs = Array.from({ length: 300 }, (_, i) => ({
+  source: 'netease',
+  id: `mix_${i}`,
+  title: `MixTrack_${i}`,
+  artist: `MixArtist_${i % 45}`,
+  album: `MixAlbum_${i % 60}`,
+  durationMs: 210000,
+  coverUrl: null,
+}))
+
+// 40 tracks already heard & analyzed on Day 1; 260 tracks completely unheard
+for (let i = 0; i < 40; i += 1) {
+  const s = mixSongs[i]
+  const cluster = CLUSTERS[i % 2]
+  mergeAnalysisEntry(mixState, { song: s, bpm: cluster.bpm, climaxes: [], moods: cluster.moods, tags: cluster.tags }, day1)
+  recordFeedback(mixState, { song: s, signal: FEEDBACK.COMPLETE, kind: 'complete', now: day1 + i * 2000 })
+  mixHistory.set(`netease:${s.id}`, { plays: 4, listenMs: 840000, firstAt: day1 - 86400000, lastAt: day1 })
+}
+
+const day2Queue = arrangeShuffleQueue({
+  songs: mixSongs,
+  index: 0,
+  state: mixState,
+  historyMap: mixHistory,
+  settings: DEFAULT_SETTINGS,
+  now: day2,
+  rng,
+})
+const day2Top20 = day2Queue.slice(1, 21)
+const unheardExposure = day2Top20.filter((s) => Number(s.id.slice(4)) >= 40).length
+const nextDayRepeats = day2Top20.filter((s) => Number(s.id.slice(4)) < 40).length
+let tailClumps = 0
+for (let i = 41; i < day2Queue.length; i += 1) {
+  if (day2Queue[i].artist === day2Queue[i - 1].artist) tailClumps += 1
+}
+
+console.log(`Phase D (300-track cold-start) Unheard Top-20: ${unheardExposure}/20 (${((unheardExposure / 20) * 100).toFixed(0)}%)`)
+console.log(`Phase E (16h later next-day) Repeat rate     : ${nextDayRepeats}/20 (${((nextDayRepeats / 20) * 100).toFixed(0)}%) | tail artist clumps: ${tailClumps}`)

@@ -4,6 +4,15 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-31
+
+### Improved
+- **Eliminated familiarity/cold-start bias ("rich-get-richer" loop)** by integrating four proven music-recommendation algorithms with zero new permissions and full `v0.2.0` state/sync compatibility:
+  - **Bayesian Thompson Sampling (`Beta(alpha, beta)`)**: Replaces static exploration bonuses and removes the old Top-32 cutoff so unheard tracks naturally surface across the entire playlist while skipped tracks stay down-ranked.
+  - **Dual-Scale Recency & Satiation Decay (2h acute + 48h multi-day)**: Uses `neri.history.of()` `lastAt` timestamps so songs played yesterday stay gently cooled down instead of replaying every day; songs unheard for 7+ days get a freshness boost.
+  - **Maximal Marginal Relevance (MMR)**: Balances style relevance against redundancy across the last 4 queued tracks (artist, album, mood, tags) to prevent monotony while preserving smooth transitions.
+  - **Spotify-Style Dithering**: Evenly spreads same-artist tracks with random offset and jitter across the tail of large playlists so artists never clump.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

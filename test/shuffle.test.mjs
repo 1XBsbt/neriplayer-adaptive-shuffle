@@ -4,7 +4,8 @@ import test from 'node:test'
 import { DEFAULT_SETTINGS, FEEDBACK } from '../lib/constants.js'
 import { mergeAnalysisEntry, songKey } from '../lib/features.js'
 import { recordFeedback } from '../lib/profile.js'
-import { arrangeShuffleQueue, pickAdaptiveNext } from '../lib/shuffle.js'
+import { sampleBeta } from '../lib/scorer.js'
+import { arrangeShuffleQueue, ditherSpreadTracks, pickAdaptiveNext } from '../lib/shuffle.js'
 import { createEmptyState } from '../lib/storage.js'
 
 /** Deterministic PRNG (Mulberry32) so tests are reproducible. */
@@ -177,4 +178,83 @@ test('1000-song playlist arranges well within QuickJS budget (< 120ms)', () => {
 
   assert.equal(arranged.length, 1000)
   assert.ok(elapsedMs < 200, `expected < 200ms for 1000 tracks, took ${elapsedMs.toFixed(1)}ms`)
+})
+
+test('sampleBeta produces calibrated posteriors for unheard, loved, and skipped tracks', () => {
+  const rng = mulberry32(2026)
+  const meanOf = (a, b) => {
+    let sum = 0
+    for (let i = 0; i < 400; i += 1) sum += sampleBeta(a, b, rng)
+    return sum / 400
+  }
+  const unheardMean = meanOf(1, 1)
+  const lovedMean = meanOf(10, 1)
+  const skippedMean = meanOf(1, 8)
+
+  assert.ok(unheardMean > 0.42 && unheardMean < 0.58, `expected Beta(1,1) mean ~0.5, got ${unheardMean}`)
+  assert.ok(lovedMean > 0.85, `expected Beta(10,1) mean > 0.85, got ${lovedMean}`)
+  assert.ok(skippedMean < 0.20, `expected Beta(1,8) mean < 0.20, got ${skippedMean}`)
+})
+
+test('Thompson Sampling + 48h recency prevents heard tracks from monopolizing a large playlist', () => {
+  const day1 = 10_000_000
+  const day2 = day1 + 16 * 3600 * 1000 // 16 hours later
+  const state = createEmptyState(day1)
+  const songs = []
+  const historyMap = new Map()
+
+  // 35 songs heard & analyzed yesterday + 165 completely unheard songs
+  for (let i = 0; i < 200; i += 1) {
+    const s = makeSong(`mix_${i}`, `Artist_${i % 40}`)
+    songs.push(s)
+    if (i < 35) {
+      mergeAnalysisEntry(state, {
+        song: s,
+        bpm: 130,
+        climaxes: [],
+        moods: [{ name: 'energetic', share: 0.7 }, { name: 'happy', share: 0.3 }],
+        tags: ['流行-日本流行'],
+      }, day1)
+      recordFeedback(state, { song: s, signal: FEEDBACK.COMPLETE, kind: 'complete', now: day1 + i * 1000 })
+      historyMap.set(songKey(s), { plays: 5, listenMs: 1_000_000, firstAt: day1 - 86400000, lastAt: day1 })
+    }
+  }
+
+  const arranged = arrangeShuffleQueue({
+    songs,
+    index: 0,
+    state,
+    historyMap,
+    settings: DEFAULT_SETTINGS,
+    now: day2,
+    rng: mulberry32(314),
+  })
+
+  const top20 = arranged.slice(1, 21)
+  const unheardInTop20 = top20.filter((s) => Number(s.id.slice(4)) >= 35).length
+  const yesterdayRepeats = top20.filter((s) => Number(s.id.slice(4)) < 35).length
+
+  assert.ok(unheardInTop20 >= 6, `expected >= 6 unheard tracks in Top-20, got ${unheardInTop20}`)
+  assert.ok(yesterdayRepeats <= 14, `expected <= 14 repeats from yesterday in Top-20, got ${yesterdayRepeats}`)
+})
+
+test('ditherSpreadTracks spreads same-artist tracks across the tail without back-to-back clumping', () => {
+  const pool = []
+  for (let a = 0; a < 6; a += 1) {
+    for (let k = 0; k < 5; k += 1) {
+      pool.push({
+        song: makeSong(`a${a}_${k}`, `Artist_${a}`),
+        primary: `artist_${a}`,
+        baseScore: 1 - k * 0.1,
+      })
+    }
+  }
+
+  const spread = ditherSpreadTracks(pool, mulberry32(88))
+  assert.equal(spread.length, 30)
+  let backToBack = 0
+  for (let i = 1; i < spread.length; i += 1) {
+    if (spread[i].artist === spread[i - 1].artist) backToBack += 1
+  }
+  assert.ok(backToBack <= 1, `expected <= 1 back-to-back artist in dithered tail, got ${backToBack}`)
 })
