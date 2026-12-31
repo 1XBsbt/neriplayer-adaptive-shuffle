@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.2.1
+ * @version 0.2.2
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle
@@ -36,7 +36,7 @@
  */
 
 import { DEFAULT_SETTINGS, FEEDBACK } from './lib/constants.js'
-import { mergeAnalysisEntry, songKey } from './lib/features.js'
+import { mergeAnalysisEntry, parseArtists, songKey } from './lib/features.js'
 import {
   backfillRecentAnalysis,
   bootstrapFromHistory,
@@ -44,6 +44,7 @@ import {
   lockMoodToSong,
   recordFavorite,
   recordFeedback,
+  softenSessionForNewQueue,
 } from './lib/profile.js'
 import { arrangeShuffleQueue, pickAdaptiveNext } from './lib/shuffle.js'
 import { createStore } from './lib/storage.js'
@@ -116,6 +117,58 @@ async function readCurrentSongSafe() {
   } catch {
     return null
   }
+}
+
+/**
+ * Fetch artist avatars and recent track covers from NeriPlayer's local history
+ * (uses built-in platform coverUrls — zero extra network permissions or storage).
+ */
+async function readDashboardCovers(state) {
+  const artistCovers = new Map()
+  const recentCovers = []
+
+  try {
+    const { items } = await neri.history.artists({ days: 90, sort: 'time', limit: 60 })
+    for (const item of items ?? []) {
+      if (!item?.coverUrl) continue
+      const { all } = parseArtists(item.name)
+      for (const name of all) {
+        if (!artistCovers.has(name)) artistCovers.set(name, item.coverUrl)
+      }
+    }
+  } catch {
+    // Gracefully skip if history.read is unavailable.
+  }
+
+  try {
+    const { items } = await neri.history.songs({ days: 30, sort: 'recent', limit: 15 })
+    const recentSignalByKey = new Map()
+    for (const evt of state.recent ?? []) {
+      recentSignalByKey.set(evt.k, evt.s)
+    }
+    for (const item of items ?? []) {
+      const song = item?.song
+      if (!song) continue
+      const key = songKey(song)
+      const sig = recentSignalByKey.get(key)
+      let badge = null
+      if (sig !== undefined) {
+        badge = sig < 0 ? neri.t('ui.badge.skipped') : neri.t('ui.badge.completed')
+      }
+      recentCovers.push({
+        key,
+        song,
+        title: song.title,
+        artist: song.artist,
+        coverUrl: song.coverUrl ?? null,
+        badge,
+      })
+    }
+  } catch {
+    // Ignore gracefully.
+  }
+
+  return { artistCovers, recentCovers }
 }
 
 /**
@@ -341,6 +394,8 @@ neri.hook('queue.transform', async ({ songs, index }) => {
   if (settings.shuffleOnly && !(await isShuffleActive())) return undefined
 
   const state = await ensureReady()
+  softenSessionForNewQueue(state, songs[index] ?? songs[0])
+  store.markDirty()
   const historyMap = await readHistoryMap(songs)
   const arranged = arrangeShuffleQueue({ songs, index, state, historyMap, settings })
 
@@ -394,11 +449,14 @@ if (neri.has('ui.page')) {
       const settings = readSettings()
       const syncConfig = await loadSyncConfig(neri.storage)
       const currentSong = await readCurrentSongSafe()
+      const { artistCovers, recentCovers } = await readDashboardCovers(state)
       return buildDashboardContent({
         state,
         settings,
         syncConfig,
         currentSong,
+        artistCovers,
+        recentCovers,
         hasRichBlocks: neri.has('ui.blocks'),
         t: neri.t,
         onMutate: async (immediate) => {

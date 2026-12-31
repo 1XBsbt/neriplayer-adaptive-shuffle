@@ -4,6 +4,17 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-31
+
+### Improved
+- **Dashboard Visual Overhaul (`lib/ui.js`)**:
+  - Added an immersive blurred-cover **`hero`** header (using the playing song, recent track, or top artist cover) with quick vibe-lock actions.
+  - Organized the dashboard into a clean sticky **3-tab `pager`** (*Moods & Vibe* / *Artists & Genres* / *Sync & Status*).
+  - Added **interactive mood-inspector `chips`** under the mood donut chart that update the donut center label and acoustic coordinates live via `page.update()`.
+  - Added **artist avatar covers (`coverUrl`)** in the Top Artists list and a horizontal **recent song cover strip (`covers`)** (tap any cover to lock its vibe), sourced directly from `neri.history` with zero extra permissions or storage overhead.
+  - Compacted the **Genres & Tags** section to Top-5 `bars` + a compact multi-select **`chips`** pill cloud for blocking/unblocking tags (replacing the long vertical list).
+- **Playlist-Switch Session Softening**: Switching to a new playlist (e.g., from a mixed list to a pure Touhou playlist) now softens residual weights from the previous session and anchors cleanly on the song you tapped.
+
 ## [0.2.1] - 2026-12-31
 
 ### Improved

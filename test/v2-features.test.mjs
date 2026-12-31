@@ -8,6 +8,7 @@ import {
   lockMoodToSong,
   recordFeedback,
   setMoodLockPreset,
+  softenSessionForNewQueue,
   toggleBlockedArtist,
   toggleBlockedTag,
 } from '../lib/profile.js'
@@ -120,9 +121,23 @@ test('blocked tags and blocked artists are pushed to the back of the shuffled qu
   assert.equal(top5.filter((s) => s.artist === 'BlockedArtist').length, 0)
 })
 
+test('softenSessionForNewQueue decays old session weights and anchors on the tapped track', () => {
+  const state = createEmptyState(1000)
+  const jpop = makeSong('jpop_1', 'YOASOBI')
+  const touhou = makeSong('th_1', 'ZUN')
+  recordFeedback(state, { song: jpop, signal: FEEDBACK.COMPLETE, kind: 'complete', now: 1000 })
+  assert.equal(state.session.events[0].s, 1)
+
+  softenSessionForNewQueue(state, touhou, 2000)
+  assert.equal(state.session.events.length, 2)
+  assert.ok(state.session.events[0].s < 0.6, 'old session event should be softened')
+  assert.equal(state.session.events[1].k, 'netease:th_1')
+  assert.ok(state.session.events[1].s > 0.5, 'new playlist anchor should be positive')
+})
+
 test('buildDashboardContent and buildCardContent emit valid native NeriPlayer PageBlocks', async () => {
   const state = createEmptyState(1000)
-  const s1 = makeSong(1, 'YOASOBI')
+  const s1 = { ...makeSong(1, 'YOASOBI'), coverUrl: 'https://p1.music.126.net/demo.jpg' }
   mergeAnalysisEntry(state, { song: s1, bpm: 130, climaxes: [], moods: [{ name: 'energetic', share: 0.6 }, { name: 'happy', share: 0.4 }], tags: ['流行-日本流行'] }, 1000)
   recordFeedback(state, { song: s1, signal: FEEDBACK.COMPLETE, kind: 'complete', now: 1000 })
   recordFeedback(state, { song: s1, signal: FEEDBACK.QUICK_SKIP, kind: 'skip', now: 2000 })
@@ -133,6 +148,8 @@ test('buildDashboardContent and buildCardContent emit valid native NeriPlayer Pa
     settings: DEFAULT_SETTINGS,
     syncConfig: { token: '', gistId: '', autoSync: false, lastSyncAt: 0 },
     currentSong: s1,
+    artistCovers: new Map([['yoasobi', 'https://p1.music.126.net/artist.jpg']]),
+    recentCovers: [{ key: 'netease:1', song: s1, title: s1.title, artist: s1.artist, coverUrl: s1.coverUrl, badge: 'Played' }],
     hasRichBlocks: true,
     t,
     onMutate: async () => {},
@@ -144,10 +161,14 @@ test('buildDashboardContent and buildCardContent emit valid native NeriPlayer Pa
   })
 
   assert.ok(Array.isArray(dash.blocks))
-  assert.ok(dash.blocks.some((b) => b.type === 'stats'))
-  assert.ok(dash.blocks.some((b) => b.type === 'chips'))
-  assert.ok(dash.blocks.some((b) => b.type === 'chart' && b.kind === 'donut'))
-  assert.ok(dash.blocks.some((b) => b.type === 'buttons'))
+  assert.ok(dash.blocks.some((b) => b.type === 'hero' && b.coverUrl === s1.coverUrl))
+  const pager = dash.blocks.find((b) => b.type === 'pager')
+  assert.ok(pager && pager.pages.length === 3)
+  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'chart' && b.kind === 'donut'))
+  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'covers'))
+  assert.ok(pager.pages[1].blocks.some((b) => b.type === 'list' && b.items[0].coverUrl === 'https://p1.music.126.net/artist.jpg'))
+  assert.ok(pager.pages[1].blocks.some((b) => b.type === 'chips' && b.multiple === true))
+  assert.ok(pager.pages[2].blocks.some((b) => b.type === 'buttons'))
 
   const cardBlocks = await buildCardContent({
     params: { song: s1 },

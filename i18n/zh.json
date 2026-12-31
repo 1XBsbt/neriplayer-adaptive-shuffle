@@ -104,17 +104,36 @@
       "mid": "均衡流行",
       "low": "舒缓柔和"
     },
+    "hero": {
+      "subtitle": "自适应随机 · 越听越懂你",
+      "artistFact": "{count} 位艺人"
+    },
+    "tab": {
+      "vibe": "情绪与氛围",
+      "taste": "艺人 & 曲风",
+      "sync": "同步与状态"
+    },
+    "badge": {
+      "completed": "完播",
+      "skipped": "秒切"
+    },
+    "moodDetail": "{name}占比 {pct}% · 能量 {energy} · 明亮度 {bright}",
+    "tagsBlockHint": "点选下方胶囊可临时屏蔽 / 恢复曲风（选中即屏蔽）：",
     "section": {
       "moodLock": "此刻氛围锁定",
       "moodLockDesc": "一键切换氛围，或切回「自适应跟随」",
       "moods": "情绪偏好分布",
       "moodsDesc": "由你的完播、红心与切歌行为学习得到",
+      "moodsInteractiveDesc": "点按下方任意情绪胶囊，可在环形图中心查看占比与声学坐标",
       "session": "本次会话能量轨迹",
       "sessionDesc": "标记 ✕ 表示秒切，算法会立刻推离该能量区间",
+      "recentCovers": "最近影响画像的歌",
+      "recentCoversDesc": "点按封面即可直接锁定该曲目的氛围",
       "tags": "曲风与标签权重",
       "tagsDesc": "点按任意标签可临时屏蔽或恢复",
-      "artists": "常听歌手偏好",
-      "artistsDesc": "点按任意歌手可临时屏蔽或恢复",
+      "tagsCompactDesc": "Top 5 曲风占比与快捷屏蔽",
+      "artists": "常听艺人排行",
+      "artistsDesc": "点按任意艺人可临时屏蔽或恢复",
       "sync": "跨设备同步",
       "syncDesc": "支持零权限剪贴板同步码，或可选 GitHub Gist 自动合并"
     },
@@ -128,7 +147,8 @@
     "empty": {
       "moodsTitle": "还没有足够的情绪数据",
       "moodsDesc": "像平时一样听几首歌，情绪与曲风会自动入库并生成画像",
-      "tagsDesc": "播过几首带曲风标签的歌后，这里会列出权重并支持点按屏蔽"
+      "tagsDesc": "播过几首带曲风标签的歌后，这里会列出权重并支持点按屏蔽",
+      "artistsDesc": "听过几首歌后，这里会展示你的常听艺人排行"
     },
     "tagCount": "{count} 首",
     "activeTapBlock": "{count} 首 · 点按临时屏蔽",
