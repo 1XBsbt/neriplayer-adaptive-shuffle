@@ -124,7 +124,7 @@
       "moodLockDesc": "一键切换氛围，或切回「自适应跟随」",
       "moods": "情绪偏好分布",
       "moodsDesc": "由你的完播、红心与切歌行为学习得到",
-      "moodsInteractiveDesc": "点按下方任意情绪胶囊，可在环形图中心查看占比与声学坐标",
+      "moodsInteractiveDesc": "点按下方任意彩色情绪胶囊，查看占比与能量/明亮度坐标",
       "session": "本次会话能量轨迹",
       "sessionDesc": "标记 ✕ 表示秒切，算法会立刻推离该能量区间",
       "recentCovers": "最近影响画像的歌",

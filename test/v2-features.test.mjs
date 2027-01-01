@@ -135,6 +135,25 @@ test('softenSessionForNewQueue decays old session weights and anchors on the tap
   assert.ok(state.session.events[1].s > 0.5, 'new playlist anchor should be positive')
 })
 
+test('softenSessionForNewQueue clears expired (>45m) skips instead of resurrecting penalties', () => {
+  const t0 = 10_000
+  const expiredAt = t0 + 50 * 60 * 1000 // 50 minutes later (> 45 min SESSION_TTL_MS)
+  const state = createEmptyState(t0)
+  const skipped = makeSong('old_skip', 'OldArtist')
+  const anchor = makeSong('new_anchor', 'ZUN')
+
+  recordFeedback(state, { song: skipped, signal: FEEDBACK.QUICK_SKIP, kind: 'skip', now: t0 })
+  assert.equal(state.session.events.length, 1)
+
+  softenSessionForNewQueue(state, anchor, expiredAt)
+  assert.equal(state.session.events.length, 1)
+  assert.equal(state.session.events[0].k, 'netease:new_anchor')
+
+  const target = buildTargetVector(state, { now: expiredAt + 1000 })
+  assert.equal(target.skippedKeys.has('netease:old_skip'), false)
+  assert.equal(target.skippedArtists.has('oldartist'), false)
+})
+
 test('buildDashboardContent and buildCardContent emit valid native NeriPlayer PageBlocks', async () => {
   const state = createEmptyState(1000)
   const s1 = { ...makeSong(1, 'YOASOBI'), coverUrl: 'https://p1.music.126.net/demo.jpg' }
@@ -164,7 +183,8 @@ test('buildDashboardContent and buildCardContent emit valid native NeriPlayer Pa
   assert.ok(dash.blocks.some((b) => b.type === 'hero' && b.coverUrl === s1.coverUrl))
   const pager = dash.blocks.find((b) => b.type === 'pager')
   assert.ok(pager && pager.pages.length === 3)
-  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'chart' && b.kind === 'donut'))
+  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'view' && b.id === 'mood-spectrum'))
+  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'view' && b.id === 'mood-pills' && b.layout === 'flow'))
   assert.ok(pager.pages[0].blocks.some((b) => b.type === 'covers'))
   assert.ok(pager.pages[1].blocks.some((b) => b.type === 'list' && b.items[0].coverUrl === 'https://p1.music.126.net/artist.jpg'))
   assert.ok(pager.pages[1].blocks.some((b) => b.type === 'chips' && b.multiple === true))

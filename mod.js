@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.2.2
+ * @version 0.2.3
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle
@@ -128,7 +128,7 @@ async function readDashboardCovers(state) {
   const recentCovers = []
 
   try {
-    const { items } = await neri.history.artists({ days: 90, sort: 'time', limit: 60 })
+    const { items } = await neri.history.artists({ days: 90, sort: 'time', limit: 100 })
     for (const item of items ?? []) {
       if (!item?.coverUrl) continue
       const { all } = parseArtists(item.name)
@@ -138,6 +138,20 @@ async function readDashboardCovers(state) {
     }
   } catch {
     // Gracefully skip if history.read is unavailable.
+  }
+
+  try {
+    const { items } = await neri.history.songs({ days: 90, sort: 'time', limit: 150 })
+    for (const item of items ?? []) {
+      const song = item?.song
+      if (!song?.coverUrl) continue
+      const { all } = parseArtists(song.artist)
+      for (const name of all) {
+        if (!artistCovers.has(name)) artistCovers.set(name, song.coverUrl)
+      }
+    }
+  } catch {
+    // Ignore gracefully.
   }
 
   try {

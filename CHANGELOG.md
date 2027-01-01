@@ -4,6 +4,15 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2027-01-01
+
+### Fixed
+- **Expired session skip resurrection (`lib/profile.js`)**: Switching playlists after a session has been idle for > 45 minutes now clears expired skip events instead of refreshing `session.updatedAt` and resurrecting expired song/artist penalties (reported by Dot).
+
+### Improved
+- **Native-Style Mood Spectrum & Tinted Mood Pill Cloud (`lib/ui.js`)**: Replaced the left-aligned donut chart with a full-width color-coded mood spectrum bar and a responsive `flow` cloud of tinted 5-bar waveform mood pills using NeriPlayer's exact 17-mood `MoodPalette` colors (zero wasted whitespace on PC desktop & mobile).
+- **Artist Cover Fallback (`mod.js`)**: Also backfills missing artist covers (such as collaborative artists) from `neri.history.songs()` with zero additional permissions.
+
 ## [0.2.2] - 2026-12-31
 
 ### Improved

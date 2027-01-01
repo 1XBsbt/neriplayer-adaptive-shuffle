@@ -124,7 +124,7 @@
       "moodLockDesc": "Lock a vibe temporarily or switch back to Adaptive",
       "moods": "Learned Mood Profile",
       "moodsDesc": "Built from your completions, favorites, and skips",
-      "moodsInteractiveDesc": "Tap any mood pill below to inspect its share and acoustic coordinates",
+      "moodsInteractiveDesc": "Tap any tinted mood pill below to inspect its share and acoustic coordinates",
       "session": "Session Energy Drift",
       "sessionDesc": "Marks with ✕ indicate quick skips that push energy away",
       "recentCovers": "Recent Taste Anchors",
