@@ -4,7 +4,7 @@ import zlib from 'node:zlib'
 
 import { FEEDBACK, SYNC_CODE_PREFIX, SYNC_GIST_FILENAME } from '../lib/constants.js'
 import { decodeTags, mergeAnalysisEntry } from '../lib/features.js'
-import { recordFeedback, setMoodLockPreset, toggleBlockedArtist, toggleBlockedTag } from '../lib/profile.js'
+import { recordFavorite, recordFeedback, setMoodLockPreset, toggleBlockedArtist, toggleBlockedTag } from '../lib/profile.js'
 import { createEmptyState, migrateState } from '../lib/storage.js'
 import { decodeSyncCode, encodeSyncCode, exportSyncPayload, mergeStates, syncWithGist } from '../lib/sync.js'
 
@@ -142,11 +142,53 @@ test('syncWithGist auto-discovers existing Gist, merges remote state, and PATCHe
   assert.deepEqual(calls.map((c) => c.method), ['GET', 'GET', 'PATCH'])
 })
 
-test('syncWithGist surfaces auth-failed code on 401', async () => {
+test('syncWithGist surfaces auth-failed code on 401 (including PATCH)', async () => {
   const local = createEmptyState(1000)
-  const mockFetch = async () => ({ ok: false, status: 401, json: () => ({ message: 'Bad credentials' }) })
+  const mockFetch401 = async () => ({ ok: false, status: 401, json: () => ({ message: 'Bad credentials' }) })
   await assert.rejects(
-    () => syncWithGist({ state: local, config: { token: 'bad_token' }, httpFetch: mockFetch }),
+    () => syncWithGist({ state: local, config: { token: 'bad_token' }, httpFetch: mockFetch401 }),
     (err) => err.code === 'auth-failed',
   )
+
+  const mockPatch403 = async (url, opts) => {
+    if (opts.method === 'GET') {
+      return { ok: true, status: 200, json: () => ({ id: 'gist_1', files: {} }) }
+    }
+    return { ok: false, status: 403, json: () => ({ message: 'Forbidden' }) }
+  }
+  await assert.rejects(
+    () => syncWithGist({ state: local, config: { token: 'readonly_token', gistId: 'gist_1' }, httpFetch: mockPatch403 }),
+    (err) => err.code === 'auth-failed',
+  )
+})
+
+test('mergeStates respects cleared moodLock tombstone and preserves fav across analysis updates', () => {
+  const devA = createEmptyState(1000)
+  const devB = createEmptyState(1000)
+
+  // Device B set a moodLock at t=1000; Device A cleared back to auto at t=2000
+  setMoodLockPreset(devB, 'energetic', 1000)
+  setMoodLockPreset(devA, 'energetic', 1000)
+  setMoodLockPreset(devA, 'auto', 2000)
+
+  const mergedClear = mergeStates(devA, devB, 2500)
+  assert.equal(mergedClear.moodLock, null)
+  assert.equal(mergedClear.moodLockClearedAt, 2000)
+
+  // Later Device B sets a brand-new moodLock at t=3000 -> newer lock should win
+  setMoodLockPreset(devB, 'calm', 3000)
+  const mergedRelock = mergeStates(mergedClear, devB, 3500)
+  assert.equal(mergedRelock.moodLock?.presetId, 'calm')
+
+  // Favorite preservation: Dev A favorites at t=1000, Dev B only gets audio.analysis at t=2000
+  const song = makeSong(55, 'Valkyrie')
+  recordFavorite(devA, { song, favorite: true, now: 1000 })
+  mergeAnalysisEntry(devB, { song, bpm: 140, moods: [{ name: 'energetic', share: 0.9 }], tags: ['流行'] }, 2000)
+  const mergedFav = mergeStates(devA, devB, 2500)
+  assert.equal(mergedFav.songs['netease:55'].fav, 1)
+
+  // Explicit unfavorite at t=3000 propagates cleanly
+  recordFavorite(devB, { song, favorite: false, now: 3000 })
+  const mergedUnfav = mergeStates(mergedFav, devB, 3500)
+  assert.equal(mergedUnfav.songs['netease:55'].fav, 0)
 })

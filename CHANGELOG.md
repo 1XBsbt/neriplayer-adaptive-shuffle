@@ -4,6 +4,15 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] - 2027-01-01
+
+### Fixed
+- **Large-playlist positional bias (`lib/profile.js`, `mod.js`)**: `readHistoryMap` now queries `neri.history.of()` in 500-song batches across all unique tracks instead of slicing only the first 500 songs, eliminating second-half cold-start bias on 500+ track playlists.
+- **Manual menu feedback persistence & flush serialization (`mod.js`, `lib/storage.js`)**: Fixed `"More like this"` / `"Less like this"` menu actions calling `store.flush()` without `store.markDirty()`, and serialized `store.flush()` with an in-flight lock so immediate writes are never skipped or raced.
+- **Playback cooldown timestamp isolation (`lib/profile.js`, `lib/scorer.js`, `lib/sync.js`)**: Added a dedicated `lp` (last played) timestamp updated only on real playback finishes and history bootstrap, preventing `audio.analysis` updates, favorites, or manual feedback from falsely triggering recent-play cooldown penalties.
+- **Cross-device Mood Lock clear tombstone (`lib/profile.js`, `lib/storage.js`, `lib/sync.js`)**: Added `moodLockClearedAt` LWW timestamp so switching back to Auto mode syncs cleanly without resurrecting an older device's Mood Lock.
+- **Cross-device favorite preservation & Gist PATCH auth errors (`lib/profile.js`, `lib/sync.js`)**: Preserved `fav: 1` when another device has a newer `audio.analysis` timestamp (while propagating explicit unfavorite `fav: 0`), and surfaced `auth-failed` on HTTP 401/403 during Gist `PATCH`.
+
 ## [0.2.3] - 2027-01-01
 
 ### Fixed

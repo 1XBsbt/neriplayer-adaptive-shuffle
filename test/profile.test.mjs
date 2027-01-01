@@ -7,10 +7,12 @@ import {
   bootstrapFromHistory,
   buildTargetVector,
   classifyFinishedFeedback,
+  readHistoryMap,
   recordFavorite,
   recordFeedback,
 } from '../lib/profile.js'
-import { createEmptyState } from '../lib/storage.js'
+import { buildRecencyIndex, scoreCandidate } from '../lib/scorer.js'
+import { createEmptyState, createStore } from '../lib/storage.js'
 
 const makeSong = (id, artist = 'Artist', durationMs = 200000) => ({
   source: 'netease',
@@ -102,5 +104,84 @@ test('recordFavorite marks and unmarks favorite flag and updates affinity', () =
   assert.ok(state.songs['netease:7'].p > 0)
 
   recordFavorite(state, { song, favorite: false, now: 2000 })
-  assert.equal(state.songs['netease:7'].fav, undefined)
+  assert.equal(state.songs['netease:7'].fav, 0)
+})
+
+test('readHistoryMap chunks queries by 500 so large playlists have no positional bias', async () => {
+  const songs = Array.from({ length: 1000 }, (_, i) => makeSong(i + 1, `Artist ${i % 20}`))
+  const batchSizes = []
+  const mockHistory = {
+    of: async (batch) => {
+      batchSizes.push(batch.length)
+      return batch.map((s) => ({ plays: 3, lastAt: 100000 + Number(s.id) }))
+    },
+  }
+
+  const map = await readHistoryMap(songs, mockHistory, 500)
+  assert.deepEqual(batchSizes, [500, 500])
+  assert.equal(map.size, 1000)
+  assert.equal(map.get('netease:1')?.plays, 3)
+  assert.equal(map.get('netease:999')?.plays, 3)
+})
+
+test('analysis updates and manual feedback do not refresh playback cooldown timestamp (lp)', () => {
+  const tenDaysAgo = 1000000
+  const now = tenDaysAgo + 10 * 24 * 3600 * 1000
+  const state = createEmptyState(tenDaysAgo)
+  const song = makeSong(42, 'ZUTOMAYO')
+
+  recordFeedback(state, { song, signal: FEEDBACK.COMPLETE, kind: 'complete', now: tenDaysAgo, recordRecent: false })
+  assert.equal(state.songs['netease:42'].lp, tenDaysAgo)
+
+  // Updating audio.analysis 10 days later should update ts, NOT lp
+  mergeAnalysisEntry(state, {
+    song,
+    bpm: 132,
+    moods: [{ name: 'energetic', share: 0.9 }],
+    tags: ['流行-日本流行'],
+  }, now)
+  assert.equal(state.songs['netease:42'].ts, now)
+  assert.equal(state.songs['netease:42'].lp, tenDaysAgo)
+
+  // Manual "more like this" should also not trigger playback cooldown
+  recordFeedback(state, { song, signal: FEEDBACK.MANUAL_MORE, kind: 'manual', now, recordRecent: false })
+  assert.equal(state.songs['netease:42'].lp, tenDaysAgo)
+
+  const target = buildTargetVector(state, { now })
+  const scored = scoreCandidate({
+    song,
+    state,
+    target,
+    currentFeature: null,
+    artistIndex: new Map(),
+    recencyIndex: buildRecencyIndex(state.recent),
+    historyPlays: { plays: 1, lastAt: tenDaysAgo },
+    settings: { exploration: 0.25, smoothness: 0.35 },
+    now,
+    rng: () => 0.5,
+  })
+  assert.ok(scored.breakdown.fatigue < 0.05, `Expected tiny cooldown after 10 days, got ${scored.breakdown.fatigue}`)
+})
+
+test('createStore serializes immediate markDirty + flush and persists manual edits', async () => {
+  let writes = 0
+  let saved = null
+  const mockStorage = {
+    get: async () => saved,
+    set: async (_k, v) => {
+      await new Promise((r) => setTimeout(r, 15))
+      writes += 1
+      saved = JSON.parse(JSON.stringify(v))
+    },
+    remove: async () => { saved = null },
+  }
+
+  const store = createStore(mockStorage, { debounceMs: 500 })
+  const state = await store.load()
+  recordFeedback(state, { song: makeSong(88, 'Yorushika'), signal: FEEDBACK.MANUAL_MORE, kind: 'manual', recordRecent: false })
+  store.markDirty({ immediate: true })
+  await store.flush()
+
+  assert.equal(writes, 1)
+  assert.ok(saved?.songs?.['netease:88']?.p > 0)
 })

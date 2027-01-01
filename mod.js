@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.2.3
+ * @version 0.2.4
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle
@@ -42,6 +42,7 @@ import {
   bootstrapFromHistory,
   classifyFinishedFeedback,
   lockMoodToSong,
+  readHistoryMap,
   recordFavorite,
   recordFeedback,
   softenSessionForNewQueue,
@@ -185,29 +186,6 @@ async function readDashboardCovers(state) {
   return { artistCovers, recentCovers }
 }
 
-/**
- * Batch-query listening history for up to 500 candidate songs in a single call.
- * @param {Neri.Song[]} songs
- * @returns {Promise<Map<string, Neri.Plays>>}
- */
-async function readHistoryMap(songs) {
-  const map = new Map()
-  if (!Array.isArray(songs) || songs.length === 0) return map
-  try {
-    const sample = songs.slice(0, 500)
-    const playsList = await neri.history.of(sample)
-    if (Array.isArray(playsList)) {
-      for (let i = 0; i < sample.length; i += 1) {
-        const plays = playsList[i]
-        if (plays) map.set(songKey(sample[i]), plays)
-      }
-    }
-  } catch {
-    // Gracefully skip if history.read is revoked.
-  }
-  return map
-}
-
 async function safeToast(message) {
   try {
     await neri.ui.toast(message)
@@ -220,7 +198,8 @@ async function resetSession() {
   const state = await ensureReady()
   state.session.events = []
   state.session.updatedAt = 0
-  store.markDirty({ immediate: true })
+  store.markDirty()
+  await store.flush()
   await safeToast(neri.t('toast.sessionReset'))
 }
 
@@ -410,7 +389,7 @@ neri.hook('queue.transform', async ({ songs, index }) => {
   const state = await ensureReady()
   softenSessionForNewQueue(state, songs[index] ?? songs[0])
   store.markDirty()
-  const historyMap = await readHistoryMap(songs)
+  const historyMap = await readHistoryMap(songs, neri.history)
   const arranged = arrangeShuffleQueue({ songs, index, state, historyMap, settings })
 
   lastTransformAt = Date.now()
@@ -437,7 +416,7 @@ neri.hook('player.beforeNext', async ({ song }) => {
   if (!queue || !Array.isArray(queue.items) || queue.items.length <= 1) return undefined
 
   const state = await ensureReady()
-  const historyMap = await readHistoryMap(queue.items)
+  const historyMap = await readHistoryMap(queue.items, neri.history)
   const chosen = pickAdaptiveNext({
     currentSong: song,
     queueItems: queue.items,
@@ -474,7 +453,7 @@ if (neri.has('ui.page')) {
         hasRichBlocks: neri.has('ui.blocks'),
         t: neri.t,
         onMutate: async (immediate) => {
-          store.markDirty({ immediate })
+          store.markDirty()
           if (immediate) await store.flush()
         },
         onCopySyncCode: copySyncCode,
@@ -514,7 +493,7 @@ if (neri.has('ui.page')) {
         playlistCoverage,
         t: neri.t,
         onMutate: async (immediate) => {
-          store.markDirty({ immediate })
+          store.markDirty()
           if (immediate) await store.flush()
         },
         onResetSession: resetSession,
@@ -570,6 +549,7 @@ neri.menu({
   onClick: async (song) => {
     const state = await ensureReady()
     recordFeedback(state, { song, signal: FEEDBACK.MANUAL_MORE, kind: 'manual', recordRecent: false })
+    store.markDirty()
     await store.flush()
     await safeToast(neri.t('toast.moreLikeThis', { title: song.title }))
   },
@@ -581,6 +561,7 @@ neri.menu({
   onClick: async (song) => {
     const state = await ensureReady()
     recordFeedback(state, { song, signal: FEEDBACK.MANUAL_LESS, kind: 'manual', recordRecent: false })
+    store.markDirty()
     await store.flush()
     await safeToast(neri.t('toast.lessLikeThis', { title: song.title }))
   },
@@ -592,7 +573,7 @@ neri.menu({
   onClick: async (song) => {
     const state = await ensureReady()
     lockMoodToSong(state, song)
-    store.markDirty({ immediate: true })
+    store.markDirty()
     await store.flush()
     await safeToast(neri.t('toast.lockedToSong', { title: song.title }))
   },
