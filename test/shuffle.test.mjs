@@ -258,3 +258,100 @@ test('ditherSpreadTracks spreads same-artist tracks across the tail without back
   }
   assert.ok(backToBack <= 1, `expected <= 1 back-to-back artist in dithered tail, got ${backToBack}`)
 })
+
+test('pickAdaptiveNext returns null at the end of the queue to respect repeat-off', () => {
+  const state = createEmptyState(1000)
+  const queue = [makeSong(1, 'A'), makeSong(2, 'B'), makeSong(3, 'C')]
+  const nextAtEnd = pickAdaptiveNext({
+    currentSong: queue[2],
+    queueItems: queue,
+    currentIndex: 2,
+    state,
+    settings: DEFAULT_SETTINGS,
+    now: 2000,
+    rng: mulberry32(1),
+  })
+  assert.equal(nextAtEnd, null)
+})
+
+test('cross-window artist backfill prevents a single dominant artist from monopolizing Top-10', () => {
+  const state = createEmptyState(1000)
+  const songs = []
+  // 100 high-match tracks by DominantArtist + 60 lower-match tracks by other artists
+  for (let i = 0; i < 100; i += 1) {
+    const s = makeSong(`dom_${i}`, 'DominantArtist')
+    songs.push(s)
+    mergeAnalysisEntry(state, {
+      song: s,
+      bpm: 135,
+      climaxes: [],
+      moods: [{ name: 'energetic', share: 0.9 }],
+      tags: ['流行-日本流行'],
+    }, 1000)
+  }
+  for (let i = 0; i < 60; i += 1) {
+    const s = makeSong(`oth_${i}`, `OtherArtist_${i}`)
+    songs.push(s)
+    mergeAnalysisEntry(state, {
+      song: s,
+      bpm: 120,
+      climaxes: [],
+      moods: [{ name: 'happy', share: 0.6 }, { name: 'healing', share: 0.4 }],
+      tags: ['流行'],
+    }, 1000)
+  }
+  recordFeedback(state, { song: songs[0], signal: FEEDBACK.COMPLETE, kind: 'complete', now: 1000 })
+  recordFeedback(state, { song: songs[1], signal: FEEDBACK.COMPLETE, kind: 'complete', now: 2000 })
+
+  const arranged = arrangeShuffleQueue({
+    songs,
+    index: 0,
+    state,
+    settings: { ...DEFAULT_SETTINGS, artistGap: 8 },
+    now: 5000,
+    rng: mulberry32(99),
+  })
+  const top10 = arranged.slice(1, 11)
+  const otherArtistsInTop10 = top10.filter((s) => s.artist !== 'DominantArtist').length
+  assert.ok(otherArtistsInTop10 >= 2, `expected >= 2 non-dominant artists in Top-10 via cross-window backfill, got ${otherArtistsInTop10}`)
+})
+
+test('real-world 350-track playlist with 80 cached yesterday + 270 uncached does not over-repeat', () => {
+  const day1 = 50_000_000
+  const day2 = day1 + 24 * 3600 * 1000 // 24 hours later
+  const state = createEmptyState(day1)
+  const songs = []
+  const historyMap = new Map()
+
+  for (let i = 0; i < 350; i += 1) {
+    const s = makeSong(`real_${i}`, `Artist_${i % 50}`)
+    songs.push(s)
+    if (i < 80) {
+      mergeAnalysisEntry(state, {
+        song: s,
+        bpm: 132,
+        climaxes: [],
+        moods: [{ name: 'energetic', share: 0.7 }, { name: 'happy', share: 0.3 }],
+        tags: ['流行-日本流行'],
+      }, day1)
+      recordFeedback(state, { song: s, signal: FEEDBACK.COMPLETE, kind: 'complete', now: day1 + i * 1000 })
+      historyMap.set(songKey(s), { plays: 6, listenMs: 1_200_000, firstAt: day1 - 86400000 * 5, lastAt: day1 })
+    }
+  }
+
+  let decisionCaptured = null
+  const arranged = arrangeShuffleQueue({
+    songs,
+    index: 0,
+    state,
+    historyMap,
+    settings: DEFAULT_SETTINGS,
+    now: day2,
+    rng: mulberry32(2027),
+    onDecision: (d) => { decisionCaptured = d },
+  })
+  const top20 = arranged.slice(1, 21)
+  const unheard = top20.filter((s) => Number(s.id.slice(5)) >= 80).length
+  assert.ok(unheard >= 12, `expected >= 12/20 unheard uncached tracks in Top-20, got ${unheard}`)
+  assert.ok(decisionCaptured && decisionCaptured.scored?.breakdown?.weighted, 'expected onDecision with weighted breakdown')
+})

@@ -2,7 +2,7 @@
  * @neri 1
  * @id io.github.1xbsbt.adaptive-shuffle
  * @name %name%
- * @version 0.2.4
+ * @version 0.3.0
  * @author 1XBsbt
  * @description %description%
  * @homepage https://github.com/1XBsbt/neriplayer-adaptive-shuffle
@@ -67,6 +67,17 @@ const codec = createNeriCodec(neri.zlib, neri.bytes)
 let cachedShuffle = null
 let lastTransformAt = 0
 let lastTransformKey = ''
+/** @type {Array<{ song: Neri.Song, scored: any, moodLock: any, at: number }>} */
+const recentDecisions = []
+
+function recordDecision(decision) {
+  if (!decision?.song) return
+  const key = songKey(decision.song)
+  const existingIdx = recentDecisions.findIndex((d) => songKey(d.song) === key)
+  if (existingIdx >= 0) recentDecisions.splice(existingIdx, 1)
+  recentDecisions.unshift(decision)
+  if (recentDecisions.length > 5) recentDecisions.length = 5
+}
 
 function readSettings() {
   const all = neri.settings.all()
@@ -390,7 +401,14 @@ neri.hook('queue.transform', async ({ songs, index }) => {
   softenSessionForNewQueue(state, songs[index] ?? songs[0])
   store.markDirty()
   const historyMap = await readHistoryMap(songs, neri.history)
-  const arranged = arrangeShuffleQueue({ songs, index, state, historyMap, settings })
+  const arranged = arrangeShuffleQueue({
+    songs,
+    index,
+    state,
+    historyMap,
+    settings,
+    onDecision: recordDecision,
+  })
 
   lastTransformAt = Date.now()
   lastTransformKey = songKey(songs[index] ?? songs[0])
@@ -424,6 +442,7 @@ neri.hook('player.beforeNext', async ({ song }) => {
     state,
     historyMap,
     settings,
+    onDecision: recordDecision,
   })
   return chosen ?? undefined
 })
@@ -448,6 +467,7 @@ if (neri.has('ui.page')) {
         settings,
         syncConfig,
         currentSong,
+        recentDecisions,
         artistCovers,
         recentCovers,
         hasRichBlocks: neri.has('ui.blocks'),
@@ -491,6 +511,7 @@ if (neri.has('ui.page')) {
         state,
         settings,
         playlistCoverage,
+        recentDecisions,
         t: neri.t,
         onMutate: async (immediate) => {
           store.markDirty()

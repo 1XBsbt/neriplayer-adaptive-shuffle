@@ -4,14 +4,17 @@ import test from 'node:test'
 import { FEEDBACK, MOOD_INDEX } from '../lib/constants.js'
 import { mergeAnalysisEntry } from '../lib/features.js'
 import {
+  backfillRecentAnalysis,
   bootstrapFromHistory,
   buildTargetVector,
   classifyFinishedFeedback,
+  lockMoodToSong,
   readHistoryMap,
   recordFavorite,
   recordFeedback,
+  softenSessionForNewQueue,
 } from '../lib/profile.js'
-import { buildRecencyIndex, scoreCandidate } from '../lib/scorer.js'
+import { buildRecencyIndex, explainScoreBreakdown, scoreCandidate } from '../lib/scorer.js'
 import { createEmptyState, createStore } from '../lib/storage.js'
 
 const makeSong = (id, artist = 'Artist', durationMs = 200000) => ({
@@ -184,4 +187,63 @@ test('createStore serializes immediate markDirty + flush and persists manual edi
 
   assert.equal(writes, 1)
   assert.ok(saved?.songs?.['netease:88']?.p > 0)
+})
+
+test('backfillRecentAnalysis never double-learns exact events, ignores tap anchors, and preserves moodLock.updatedAt', () => {
+  const t0 = 100000
+  const state = createEmptyState(t0)
+  const song = makeSong(77, 'ZUTOMAYO')
+
+  // 1. Song already has exact analysis -> recordFeedback learns once (lr: 'e')
+  mergeAnalysisEntry(state, { song, bpm: 130, moods: [{ name: 'energetic', share: 0.9 }], tags: ['流行'] }, t0)
+  recordFeedback(state, { song, signal: FEEDBACK.COMPLETE, kind: 'complete', now: t0 + 1000 })
+  const weightAfterExact = state.profile.weight
+
+  // Late audio.analysis arrives again -> must NOT double-learn
+  backfillRecentAnalysis(state, 'netease:77', t0 + 2000)
+  assert.equal(state.profile.weight, weightAfterExact)
+
+  // 2. Tap anchor from softenSessionForNewQueue must NOT write to long-term profile
+  const anchor = makeSong(78, 'ZUN')
+  softenSessionForNewQueue(state, anchor, t0 + 3000)
+  mergeAnalysisEntry(state, { song: anchor, bpm: 150, moods: [{ name: 'passionate', share: 1.0 }], tags: ['同人'] }, t0 + 4000)
+  backfillRecentAnalysis(state, 'netease:78', t0 + 4000)
+  assert.equal(state.profile.weight, weightAfterExact)
+
+  // 3. Enriching song-locked moodLock must NOT bump updatedAt
+  const lockSong = makeSong(79, 'Yorushika')
+  lockMoodToSong(state, lockSong, t0 + 5000)
+  assert.equal(state.moodLock.updatedAt, t0 + 5000)
+  mergeAnalysisEntry(state, { song: lockSong, bpm: 120, moods: [{ name: 'healing', share: 1.0 }], tags: ['摇滚'] }, t0 + 9000)
+  backfillRecentAnalysis(state, 'netease:79', t0 + 9000)
+  assert.equal(state.moodLock.updatedAt, t0 + 5000)
+  assert.equal(state.moodLock.bpm, 120)
+})
+
+test('30-day-old state.recent entries decay to near-zero fatigue and explainScoreBreakdown ranks factors', () => {
+  const t0 = 1_000_000
+  const thirtyDaysLater = t0 + 30 * 24 * 3600 * 1000
+  const state = createEmptyState(t0)
+  const song = makeSong(91, 'Valkyrie')
+  mergeAnalysisEntry(state, { song, bpm: 140, moods: [{ name: 'energetic', share: 0.9 }], tags: ['流行'] }, t0)
+  recordFeedback(state, { song, signal: FEEDBACK.COMPLETE, kind: 'complete', now: t0, recordRecent: true })
+
+  const target = buildTargetVector(state, { now: thirtyDaysLater })
+  const scored = scoreCandidate({
+    song,
+    state,
+    target,
+    currentFeature: null,
+    artistIndex: new Map(),
+    recencyIndex: buildRecencyIndex(state.recent),
+    historyPlays: { plays: 1, lastAt: t0 },
+    settings: { exploration: 0.25, smoothness: 0.35 },
+    now: thirtyDaysLater,
+    rng: () => 0.5,
+  })
+  assert.ok(scored.breakdown.fatigue < 0.01, `Expected near-zero fatigue after 30 days, got ${scored.breakdown.fatigue}`)
+
+  const reasons = explainScoreBreakdown(scored, { moodLock: target.moodLock })
+  assert.ok(reasons.length > 0 && reasons.length <= 4)
+  assert.ok(reasons.some((r) => r.key === 'moodMatch' || r.key === 'rediscovery'))
 })

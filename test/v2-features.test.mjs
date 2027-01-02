@@ -185,6 +185,7 @@ test('buildDashboardContent and buildCardContent emit valid native NeriPlayer Pa
   assert.ok(pager && pager.pages.length === 3)
   assert.ok(pager.pages[0].blocks.some((b) => b.type === 'view' && b.id === 'mood-spectrum'))
   assert.ok(pager.pages[0].blocks.some((b) => b.type === 'view' && b.id === 'mood-pills' && b.layout === 'flow'))
+  assert.ok(pager.pages[0].blocks.some((b) => b.type === 'heading' && b.text === 'ui.section.whyTrack'))
   assert.ok(pager.pages[0].blocks.some((b) => b.type === 'covers'))
   assert.ok(pager.pages[1].blocks.some((b) => b.type === 'list' && b.items[0].coverUrl === 'https://p1.music.126.net/artist.jpg'))
   assert.ok(pager.pages[1].blocks.some((b) => b.type === 'chips' && b.multiple === true))

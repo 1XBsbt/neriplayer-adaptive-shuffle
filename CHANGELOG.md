@@ -4,6 +4,21 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2027-01-02
+
+### Added
+- **"Why This Track?" Recommendation Explanation Panel (`lib/scorer.js`, `lib/ui.js`, `mod.js`, `i18n/*`)**: Displays a live score breakdown of the current or next adaptive pick in both the Taste Dashboard and the Player Card (showing ranked weighted factors such as Mood Match, Unheard Track Boost, 7d+ Rediscovery, Exploration Draw, Smooth Transition, and Repeat Cooldown).
+
+### Improved
+- **Real-World Anti-Repeat Tuning (`lib/scorer.js`)**: Raised the optimistic Bayesian prior and freshness boost for unanalyzed tracks in the user's own playlists, and upgraded multi-day satiation decay to a 72-hour half-life with gentle 7-day play-count saturation so previously cached tracks no longer monopolize large playlists the next day.
+- **Cross-Window Artist Diversity Backfill (`lib/shuffle.js`)**: When the Top-64 head reranking window is saturated by a single dominant artist, pulls in up to 12 highest-scoring tracks by other artists from outside the window so `artistGap` stays effective even in extreme single-artist-heavy playlists.
+
+### Fixed
+- **Respect queue end when repeat is off (`lib/shuffle.js`)**: `pickAdaptiveNext` now returns `null` at the end of the queue instead of wrapping around to earlier tracks, letting NeriPlayer's native repeat-off / repeat-all setting take over cleanly.
+- **Prevent double-learning & anchor leakage (`lib/profile.js`)**: Tagged session events by learning source (`exact` / `inferred` / `none` / `anchor`) so late `audio.analysis` events never double-learn exact completions or write session-only tap anchors into the long-term taste profile.
+- **Time-decayed recency step penalties (`lib/scorer.js`)**: Multiplied `state.recent` song and artist step penalties by exponential time decay so 30-day-old entries no longer carry stale cooldown penalties.
+- **Independent favorite & mood-lock sync timestamps (`lib/profile.js`, `lib/sync.js`)**: Stored an independent `fts` timestamp for favorite toggles (preventing `audio.analysis` on another device from resurrecting an unfavorited track), and stopped `backfillRecentAnalysis` from bumping `moodLock.updatedAt` when enriching acoustic fields.
+
 ## [0.2.4] - 2027-01-01
 
 ### Fixed

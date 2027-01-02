@@ -125,6 +125,8 @@
       "moods": "情绪偏好分布",
       "moodsDesc": "由你的完播、红心与切歌行为学习得到",
       "moodsInteractiveDesc": "点按下方任意彩色情绪胶囊，查看占比与能量/明亮度坐标",
+      "whyTrack": "为什么推荐这首歌",
+      "whyTrackDesc": "实时拆解当前或下一首的算法得分来源，方便直观调参",
       "session": "本次会话能量轨迹",
       "sessionDesc": "标记 ✕ 表示秒切，算法会立刻推离该能量区间",
       "recentCovers": "最近影响画像的歌",
@@ -167,6 +169,21 @@
       "songAnalyzing": "正在采集这首歌的情绪与曲风特征…",
       "lockThisSong": "锁定这首歌氛围",
       "openDashboard": "品味仪表盘"
+    },
+    "explain": {
+      "pickedPrefix": "推荐依据：《{title}》",
+      "livePrefix": "当前评估：《{title}》",
+      "totalScore": "综合分 {score}",
+      "moodLockMatch": "氛围锁匹配",
+      "moodMatch": "情绪曲风匹配",
+      "uncachedPrior": "未分析曲目先验",
+      "freshDiscovery": "未听新歌加权",
+      "rediscovery": "久未收听重逢",
+      "thompsonExplore": "探索抽样",
+      "smoothTransition": "顺滑过渡",
+      "tasteAffinity": "历史偏好",
+      "cooldownPenalty": "近期防重冷却",
+      "blockedPenalty": "屏蔽降权"
     },
     "sync": {
       "never": "尚未同步",

@@ -191,4 +191,9 @@ test('mergeStates respects cleared moodLock tombstone and preserves fav across a
   recordFavorite(devB, { song, favorite: false, now: 3000 })
   const mergedUnfav = mergeStates(mergedFav, devB, 3500)
   assert.equal(mergedUnfav.songs['netease:55'].fav, 0)
+
+  // Later audio.analysis on Dev A (which still had old fav=1 at fts=1000) must NOT resurrect fav=1
+  mergeAnalysisEntry(devA, { song, bpm: 142, moods: [{ name: 'energetic', share: 0.95 }], tags: ['流行'] }, 4000)
+  const mergedAfterAnalysis = mergeStates(devA, mergedUnfav, 4500)
+  assert.equal(mergedAfterAnalysis.songs['netease:55'].fav, 0)
 })

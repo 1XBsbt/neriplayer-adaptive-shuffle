@@ -167,3 +167,37 @@ for (let i = 41; i < day2Queue.length; i += 1) {
 
 console.log(`Phase D (300-track cold-start) Unheard Top-20: ${unheardExposure}/20 (${((unheardExposure / 20) * 100).toFixed(0)}%)`)
 console.log(`Phase E (16h later next-day) Repeat rate     : ${nextDayRepeats}/20 (${((nextDayRepeats / 20) * 100).toFixed(0)}%) | tail artist clumps: ${tailClumps}`)
+
+// Phase F: Real-world 350-track playlist where only 80 tracks have cached audio.analysis (played yesterday)
+const realDay1 = 80_000_000
+const realDay2 = realDay1 + 24 * 3600 * 1000
+const realState = createEmptyState(realDay1)
+const realHistory = new Map()
+const realSongs = Array.from({ length: 350 }, (_, i) => ({
+  source: 'netease',
+  id: `real_${i}`,
+  title: `RealTrack_${i}`,
+  artist: `RealArtist_${i % 50}`,
+  album: `RealAlbum_${i % 70}`,
+  durationMs: 210000,
+  coverUrl: null,
+}))
+for (let i = 0; i < 80; i += 1) {
+  const s = realSongs[i]
+  const cluster = CLUSTERS[i % 2]
+  mergeAnalysisEntry(realState, { song: s, bpm: cluster.bpm, climaxes: [], moods: cluster.moods, tags: cluster.tags }, realDay1)
+  recordFeedback(realState, { song: s, signal: FEEDBACK.COMPLETE, kind: 'complete', now: realDay1 + i * 1500 })
+  realHistory.set(`netease:${s.id}`, { plays: 6, listenMs: 1_260_000, firstAt: realDay1 - 86400000 * 5, lastAt: realDay1 })
+}
+const realQueue = arrangeShuffleQueue({
+  songs: realSongs,
+  index: 0,
+  state: realState,
+  historyMap: realHistory,
+  settings: DEFAULT_SETTINGS,
+  now: realDay2,
+  rng,
+})
+const realTop20 = realQueue.slice(1, 21)
+const realUnheard = realTop20.filter((s) => Number(s.id.slice(5)) >= 80).length
+console.log(`Phase F (350-track 80 cached / 270 uncached) : Unheard Top-20 ${realUnheard}/20 (${((realUnheard / 20) * 100).toFixed(0)}%)`)
