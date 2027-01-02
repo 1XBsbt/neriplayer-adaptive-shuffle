@@ -183,7 +183,9 @@
       "smoothTransition": "顺滑过渡",
       "tasteAffinity": "历史偏好",
       "cooldownPenalty": "近期防重冷却",
-      "blockedPenalty": "屏蔽降权"
+      "blockedPenalty": "屏蔽降权",
+      "artistGapPenalty": "同歌手间隔降权",
+      "mmrDiversity": "风格去重降权"
     },
     "sync": {
       "never": "尚未同步",

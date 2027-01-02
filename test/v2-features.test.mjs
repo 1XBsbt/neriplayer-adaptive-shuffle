@@ -191,15 +191,32 @@ test('buildDashboardContent and buildCardContent emit valid native NeriPlayer Pa
   assert.ok(pager.pages[1].blocks.some((b) => b.type === 'chips' && b.multiple === true))
   assert.ok(pager.pages[2].blocks.some((b) => b.type === 'buttons'))
 
+  const otherSong = makeSong(999, 'OtherArtist')
+  const fakeDecision = {
+    song: otherSong,
+    moodLock: null,
+    at: 3000,
+    scored: {
+      total: 9.99,
+      isFresh: true,
+      isCached: false,
+      breakdown: {
+        weighted: { sim: 0, smooth: 0, thompson: 0, pref: 0, fatigue: 0, blockPenalty: -4.2, freshness: 0 },
+      },
+    },
+  }
   const cardBlocks = await buildCardContent({
     params: { song: s1 },
     state,
     settings: DEFAULT_SETTINGS,
     playlistCoverage: null,
+    recentDecisions: [fakeDecision],
     t,
     onMutate: async () => {},
     onResetSession: async () => {},
   })
   assert.ok(Array.isArray(cardBlocks))
   assert.ok(cardBlocks.length <= 4, `card must have <= 4 blocks, got ${cardBlocks.length}`)
+  const noteBlock = cardBlocks.find((b) => b.type === 'note')
+  assert.ok(noteBlock && !noteBlock.text.includes('blockedPenalty'), 'manual song card must not show another song decision')
 })

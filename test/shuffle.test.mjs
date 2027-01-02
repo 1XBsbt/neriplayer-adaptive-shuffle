@@ -354,4 +354,47 @@ test('real-world 350-track playlist with 80 cached yesterday + 270 uncached does
   const unheard = top20.filter((s) => Number(s.id.slice(5)) >= 80).length
   assert.ok(unheard >= 12, `expected >= 12/20 unheard uncached tracks in Top-20, got ${unheard}`)
   assert.ok(decisionCaptured && decisionCaptured.scored?.breakdown?.weighted, 'expected onDecision with weighted breakdown')
+  assert.ok(Number.isFinite(decisionCaptured.scored.breakdown.weighted.artistGap), 'expected artistGap in reranked breakdown')
+  assert.ok(Number.isFinite(decisionCaptured.scored.breakdown.weighted.mmr), 'expected mmr in reranked breakdown')
+})
+
+test('empty-profile cold start does not bias unanalyzed tracks over analyzed unheard tracks', () => {
+  const state = createEmptyState(1000)
+  const songs = []
+  const moodSets = [
+    [{ name: 'energetic', share: 0.7 }, { name: 'happy', share: 0.3 }],
+    [{ name: 'healing', share: 0.7 }, { name: 'relaxed', share: 0.3 }],
+    [{ name: 'calm', share: 0.7 }, { name: 'dreamy', share: 0.3 }],
+    [{ name: 'longing', share: 0.7 }, { name: 'sad', share: 0.3 }],
+  ]
+  for (let i = 0; i < 200; i += 1) {
+    const s = makeSong(`cold_${i}`, `ColdArtist_${i}`)
+    songs.push(s)
+    if (i < 100) {
+      mergeAnalysisEntry(state, {
+        song: s,
+        bpm: 90 + (i % 4) * 20,
+        climaxes: [],
+        moods: moodSets[i % 4],
+        tags: ['流行'],
+      }, 1000)
+    }
+  }
+
+  let unanalyzedHits = 0
+  const trials = 30
+  for (let t = 0; t < trials; t += 1) {
+    const arranged = arrangeShuffleQueue({
+      songs,
+      index: 0,
+      state,
+      settings: DEFAULT_SETTINGS,
+      now: 5000,
+      rng: mulberry32(100 + t),
+    })
+    const top20 = arranged.slice(1, 21)
+    unanalyzedHits += top20.filter((s) => Number(s.id.slice(5)) >= 100).length
+  }
+  const share = unanalyzedHits / (trials * 20)
+  assert.ok(share >= 0.35 && share <= 0.65, `expected balanced unanalyzed share (~50%), got ${(share * 100).toFixed(1)}%`)
 })

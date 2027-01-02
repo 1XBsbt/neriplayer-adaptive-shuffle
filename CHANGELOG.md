@@ -4,6 +4,12 @@ All notable changes to **Adaptive Shuffle for NeriPlayer** will be documented in
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2027-01-02
+
+### Fixed
+- **Empty-profile cold-start balance (`lib/scorer.js`)**: Only applies the optimistic neutral prior and uncached freshness bonus when a target taste signal actually exists, preventing unanalyzed tracks from unfairly outranking analyzed unheard tracks (99% → ~50%) on an empty profile.
+- **Accurate "Why This Track?" explanation (`lib/ui.js`, `lib/shuffle.js`, `lib/scorer.js`)**: Matches recorded decisions strictly by `songKey` so manually selected tracks never display a previous pick's reason, and records actual post-rerank scores including `artistGap` and `MMR` diversity adjustments.
+
 ## [0.3.0] - 2027-01-02
 
 ### Added

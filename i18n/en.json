@@ -183,7 +183,9 @@
       "smoothTransition": "Smooth transition",
       "tasteAffinity": "Taste affinity",
       "cooldownPenalty": "Repeat cooldown",
-      "blockedPenalty": "Blocked penalty"
+      "blockedPenalty": "Blocked penalty",
+      "artistGapPenalty": "Artist spacing",
+      "mmrDiversity": "Diversity (MMR)"
     },
     "sync": {
       "never": "Never synced",
